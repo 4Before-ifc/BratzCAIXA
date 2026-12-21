@@ -1,8 +1,3 @@
-import 'package:bratzcaixa/screens/clients_screen.dart';
-import 'package:bratzcaixa/screens/finances_screen.dart';
-import 'package:bratzcaixa/screens/products_screen.dart';
-import 'package:bratzcaixa/screens/settings_screen.dart';
-import 'package:bratzcaixa/screens/system_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:bratzcaixa/components/header.dart';
 
@@ -45,119 +40,89 @@ class _DashboardBody extends StatelessWidget {
               padding: const EdgeInsets.all(50),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 1100),
-                child: Expanded(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      // Bloco grande: Sistema
-                      Expanded(
-                        flex: 6,
-                          child: _DashboardTile(
-                            color: const Color(0xFF2E7DFF),
-                            icon: Icons.desktop_windows,
-                            label: 'Sistema',
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => SystemScreen(),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    // Bloco grande: Sistema
+                    Expanded(
+                      flex: 6,
+                      child: _DashboardTile(
+                        color: const Color(0xFF2E7DFF),
+                        icon: Icons.desktop_windows,
+                        label: 'Sistema',
+                        onTap: () {
+                          Navigator.pushNamed(context, '/system');
+                        },
+                        big: true,
+                      ),
+                    ),
+                    const SizedBox(width: 24),
+                    // Grade à direita 2x2
+                    Expanded(
+                      flex: 4,
+                      child: Column(
+                        children: [
+                          Expanded(
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: _DashboardTile(
+                                    color: const Color(
+                                      0xE6E6B23A,
+                                    ), // amarelo mostarda
+                                    icon: Icons.shopping_cart,
+                                    label: 'Produtos',
+                                    onTap: () {
+                                      Navigator.pushNamed(context, '/products');
+                                    },
+                                  ),
                                 ),
-                              );
-                            },
-                            big: true,
+                                const SizedBox(width: 24),
+                                Expanded(
+                                  child: _DashboardTile(
+                                    color: const Color(0xFF2ECC40), // verde
+                                    icon: Icons.attach_money,
+                                    label: 'Financeiro',
+                                    onTap: () {
+                                      Navigator.pushNamed(context, '/finances');
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                      ),
-                      const SizedBox(width: 24),
-                      // Grade à direita 2x2
-                      Expanded(
-                        flex: 4,
-                        child: Column(
-                          children: [
-                            Expanded(
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: _DashboardTile(
-                                      color: const Color(
-                                        0xE6E6B23A,
-                                      ), // amarelo mostarda
-                                      icon: Icons.shopping_cart,
-                                      label: 'Produtos',
-                                      onTap: () {
-                                        Navigator.push(
-                                          context,
-                                          MaterialPageRoute(
-                                            builder:
-                                                (context) => ProductsScreen(),
-                                          ),
-                                        );
-                                      },
-                                    ),
+                          const SizedBox(height: 24),
+                          Expanded(
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: _DashboardTile(
+                                    color: const Color(0xFF29C7F0), // ciano
+                                    icon: Icons.group,
+                                    label: 'Clientes',
+                                    onTap: () {
+                                      Navigator.pushNamed(context, '/clients');
+                                    },
                                   ),
-                                  const SizedBox(width: 24),
-                                  Expanded(
-                                    child: _DashboardTile(
-                                      color: const Color(0xFF2ECC40), // verde
-                                      icon: Icons.attach_money,
-                                      label: 'Financeiro',
-                                      onTap: () {
-                                        Navigator.push(
-                                          context,
-                                          MaterialPageRoute(
-                                            builder:
-                                                (context) => FinancesScreen(),
-                                          ),
-                                        );
-                                      },
-                                    ),
+                                ),
+                                const SizedBox(width: 24),
+                                Expanded(
+                                  child: _DashboardTile(
+                                    color: const Color(0xFFBEBEBE), // cinza
+                                    icon: Icons.settings,
+                                    label: 'Configurações',
+                                    onTap: () {
+                                      Navigator.pushNamed(context, '/settings');
+                                    },
                                   ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(height: 24),
-                            Expanded(
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: _DashboardTile(
-                                      color: const Color(0xFF29C7F0), // ciano
-                                      icon: Icons.group,
-                                      label: 'Clientes',
-                                      onTap: () {
-                                        Navigator.push(
-                                          context,
-                                          MaterialPageRoute(
-                                            builder: (context) => ClientsScreen(),
-                                          ),
-                                        );
-                                      },
-                                    ),
-                                  ),
-                                  const SizedBox(width: 24),
-                                  Expanded(
-                                    child: _DashboardTile(
-                                      color: const Color(0xFFBEBEBE), // cinza
-                                      icon: Icons.settings,
-                                      label: 'Configurações',
-                                      onTap: () {
-                                        Navigator.push(
-                                          context,
-                                          MaterialPageRoute(
-                                            builder:
-                                                (context) => SettingsScreen(),
-                                          ),
-                                        );
-                                      },
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),

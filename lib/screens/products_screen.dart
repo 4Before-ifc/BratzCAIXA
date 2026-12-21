@@ -2,19 +2,31 @@ import 'package:bratzcaixa/components/header.dart';
 import 'package:bratzcaixa/components/product_action_buttons.dart';
 import 'package:bratzcaixa/components/product_list.dart';
 import 'package:bratzcaixa/components/product_search_header.dart';
-import 'package:bratzcaixa/services/api_service.dart';
+import 'package:bratzcaixa/core/money.dart';
+import 'package:bratzcaixa/data/repositories/product_repository.dart';
+import 'package:bratzcaixa/data/repositories/stock_repository.dart';
+import 'package:bratzcaixa/features/products/products_bloc.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+/// Rota `/products`: cria o [ProductsBloc] e carrega a lista.
 class ProductsScreen extends StatelessWidget {
   const ProductsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [HeaderBar(), Expanded(child: ProductsPageBody())],
+    return BlocProvider(
+      create:
+          (context) => ProductsBloc(
+            context.read<ProductRepository>(),
+            context.read<StockRepository>(),
+          )..add(const ProductsLoaded()),
+      child: const Scaffold(
+        body: SafeArea(
+          child: Column(
+            children: [HeaderBar(), Expanded(child: ProductsPageBody())],
+          ),
         ),
       ),
     );
@@ -30,7 +42,6 @@ class ProductsPageBody extends StatefulWidget {
 }
 
 class _ProductsPageBodyState extends State<ProductsPageBody> {
-  final ApiService _apiService = ApiService();
   final TextEditingController _searchController = TextEditingController();
   final TextEditingController _itemController = TextEditingController();
   final TextEditingController _brandController = TextEditingController();
@@ -43,16 +54,7 @@ class _ProductsPageBodyState extends State<ProductsPageBody> {
   final TextEditingController _stockQuantityController =
       TextEditingController();
 
-  List<dynamic> _products = [];
-  bool _isLoading = true;
-  String? _error;
-  int? _selectedProductId;
-
-  @override
-  void initState() {
-    super.initState();
-    _fetchProducts();
-  }
+  ProductsBloc get _bloc => context.read<ProductsBloc>();
 
   @override
   void dispose() {
@@ -67,93 +69,13 @@ class _ProductsPageBodyState extends State<ProductsPageBody> {
     super.dispose();
   }
 
-  Future<void> _fetchProducts({String? searchQuery}) async {
-    setState(() {
-      _isLoading = true;
-      _error = null;
-      _selectedProductId = null;
-    });
-    try {
-      final productsData = await _apiService.fetchProducts(
-        searchQuery: searchQuery,
-      );
-      if (!mounted) return;
-      setState(() {
-        _products = productsData;
-        _isLoading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      _showError(e.toString());
-    }
-  }
-
-  Future<void> _createProduct(
-    Map<String, dynamic> productData, {
-    int? stockId,
-    int? quantity,
-  }) async {
-    try {
-      final newProduct = await _apiService.createProduct(productData);
-      _showSuccess('Produto "${newProduct['item']}" criado com sucesso!');
-
-      if (stockId != null && quantity != null && quantity > 0) {
-        final newProductId = newProduct['id'];
-        await _addStock(
-          productId: newProductId,
-          stockId: stockId,
-          quantity: quantity,
-        );
-      }
-
-      _clearForm();
-      _fetchProducts();
-    } catch (e) {
-      _showError(e.toString());
-    }
-  }
-
-  Future<void> _deleteProduct(int productId) async {
-    try {
-      await _apiService.deleteProduct(productId);
-      _showSuccess('Produto removido com sucesso!');
-      _fetchProducts();
-    } catch (e) {
-      _showError(e.toString());
-    }
-  }
-
-  Future<void> _addStock({
-    required int productId,
-    required int stockId,
-    required int quantity,
-  }) async {
-    try {
-      await _apiService.addStock(
-        productId: productId,
-        stockId: stockId,
-        quantity: quantity,
-      );
-      _showSuccess('Estoque adicionado com sucesso!');
-      _fetchProducts();
-    } catch (e) {
-      _showError(e.toString());
-    }
-  }
-
   void _showError(String message) {
-    if (!mounted) return;
-    setState(() {
-      _error = message;
-      _isLoading = false;
-    });
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message), backgroundColor: Colors.redAccent),
     );
   }
 
   void _showSuccess(String message) {
-    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message), backgroundColor: Colors.green),
     );
@@ -169,157 +91,172 @@ class _ProductsPageBodyState extends State<ProductsPageBody> {
     _stockQuantityController.clear();
   }
 
-  void _showCreateProductDialog() async {
+  void _showCreateProductDialog() {
+    final bloc = _bloc;
     _clearForm();
-    List<dynamic> stocks = [];
-    try {
-      stocks = await _apiService.fetchStocks();
-    } catch (e) {
-      _showError(e.toString());
-    }
-
+    bloc.add(const StocksRequested());
     int? selectedStockId;
-    if (stocks.isNotEmpty) {
-      selectedStockId = stocks.first['id'];
-    }
 
     showDialog(
       context: context,
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setDialogState) {
-            return AlertDialog(
-              title: const Text('Novo Produto'),
-              content: SizedBox(
-                width: 500,
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      TextField(
-                        controller: _itemController,
-                        decoration: const InputDecoration(labelText: 'Item*'),
-                      ),
-                      TextField(
-                        controller: _brandController,
-                        decoration: const InputDecoration(labelText: 'Marca'),
-                      ),
-                      TextField(
-                        controller: _categoryController,
-                        decoration: const InputDecoration(
-                          labelText: 'Categoria',
-                        ),
-                      ),
-                      TextField(
-                        controller: _purchaseValueController,
-                        decoration: const InputDecoration(
-                          labelText: 'Valor de Compra',
-                        ),
-                        keyboardType: TextInputType.number,
-                      ),
-                      TextField(
-                        controller: _saleValueController,
-                        decoration: const InputDecoration(
-                          labelText: 'Valor de Venda*',
-                        ),
-                        keyboardType: TextInputType.number,
-                      ),
-                      TextField(
-                        controller: _expirationDateController,
-                        decoration: const InputDecoration(
-                          labelText: 'Validade (DD-MM-AAAA)',
-                        ),
-                      ),
-                      const Divider(height: 30),
-                      const Text(
-                        'Estoque Inicial (Opcional)',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Row(
+            return BlocBuilder<ProductsBloc, ProductsState>(
+              bloc: bloc,
+              buildWhen:
+                  (previous, current) => previous.stocks != current.stocks,
+              builder: (context, state) {
+                final stocks = state.stocks;
+                final stockId =
+                    selectedStockId ??
+                    (stocks.isEmpty ? null : stocks.first.id);
+                return AlertDialog(
+                  title: const Text('Novo Produto'),
+                  content: SizedBox(
+                    width: 500,
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Expanded(
-                            child: DropdownButton<int>(
-                              isExpanded: true,
-                              value: selectedStockId,
-                              hint: const Text('Local de Estoque'),
-                              items:
-                                  stocks.map<DropdownMenuItem<int>>((stock) {
-                                    return DropdownMenuItem<int>(
-                                      value: stock['id'],
-                                      child: Text(stock['name']),
-                                    );
-                                  }).toList(),
-                              onChanged: (value) {
-                                setDialogState(() => selectedStockId = value);
-                              },
+                          TextField(
+                            controller: _itemController,
+                            decoration: const InputDecoration(
+                              labelText: 'Item*',
                             ),
                           ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: TextField(
-                              controller: _stockQuantityController,
-                              decoration: const InputDecoration(
-                                labelText: 'Quantidade',
-                              ),
-                              keyboardType: TextInputType.number,
-                              inputFormatters: [
-                                FilteringTextInputFormatter.digitsOnly,
-                              ],
+                          TextField(
+                            controller: _brandController,
+                            decoration: const InputDecoration(
+                              labelText: 'Marca',
                             ),
+                          ),
+                          TextField(
+                            controller: _categoryController,
+                            decoration: const InputDecoration(
+                              labelText: 'Categoria',
+                            ),
+                          ),
+                          TextField(
+                            controller: _purchaseValueController,
+                            decoration: const InputDecoration(
+                              labelText: 'Valor de Compra',
+                            ),
+                            keyboardType: TextInputType.number,
+                          ),
+                          TextField(
+                            controller: _saleValueController,
+                            decoration: const InputDecoration(
+                              labelText: 'Valor de Venda*',
+                            ),
+                            keyboardType: TextInputType.number,
+                          ),
+                          TextField(
+                            controller: _expirationDateController,
+                            decoration: const InputDecoration(
+                              labelText: 'Validade (DD-MM-AAAA)',
+                            ),
+                          ),
+                          const Divider(height: 30),
+                          const Text(
+                            'Estoque Inicial (Opcional)',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: DropdownButton<int>(
+                                  isExpanded: true,
+                                  value: stockId,
+                                  hint: const Text('Local de Estoque'),
+                                  items:
+                                      stocks.map<DropdownMenuItem<int>>((
+                                        stock,
+                                      ) {
+                                        return DropdownMenuItem<int>(
+                                          value: stock.id,
+                                          child: Text(stock.name),
+                                        );
+                                      }).toList(),
+                                  onChanged: (value) {
+                                    setDialogState(
+                                      () => selectedStockId = value,
+                                    );
+                                  },
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: TextField(
+                                  controller: _stockQuantityController,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Quantidade',
+                                  ),
+                                  keyboardType: TextInputType.number,
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.digitsOnly,
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
-                    ],
+                    ),
                   ),
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Cancelar'),
-                ),
-                ElevatedButton(
-                  onPressed: () {
-                    if (_itemController.text.isEmpty ||
-                        _saleValueController.text.isEmpty) {
-                      _showError('Item e Valor de Venda são obrigatórios.');
-                    } else {
-                      final productData = {
-                        'item': _itemController.text,
-                        'brand':
-                            _brandController.text.isEmpty
-                                ? null
-                                : _brandController.text,
-                        'category':
-                            _categoryController.text.isEmpty
-                                ? null
-                                : _categoryController.text,
-                        'purchase_value': double.tryParse(
-                          _purchaseValueController.text,
-                        ),
-                        'sale_value': double.tryParse(
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text('Cancelar'),
+                    ),
+                    ElevatedButton(
+                      onPressed: () {
+                        final saleCents = parseMoneyInput(
                           _saleValueController.text,
-                        ),
-                        'expiration_date':
-                            _expirationDateController.text.isEmpty
-                                ? null
-                                : _expirationDateController.text,
-                      };
-                      _createProduct(
-                        productData,
-                        stockId: selectedStockId,
-                        quantity: int.tryParse(_stockQuantityController.text),
-                      );
-                      Navigator.of(context).pop();
-                    }
-                  },
-                  child: const Text('Salvar'),
-                ),
-              ],
+                        );
+                        if (_itemController.text.isEmpty || saleCents == null) {
+                          _showError('Item e Valor de Venda são obrigatórios.');
+                        } else {
+                          final productData = ProductDraft(
+                            item: _itemController.text,
+                            brand:
+                                _brandController.text.isEmpty
+                                    ? null
+                                    : _brandController.text,
+                            category:
+                                _categoryController.text.isEmpty
+                                    ? null
+                                    : _categoryController.text,
+                            purchaseCents: parseMoneyInput(
+                              _purchaseValueController.text,
+                            ),
+                            saleCents: saleCents,
+                            expirationDate:
+                                _expirationDateController.text.isEmpty
+                                    ? null
+                                    : _expirationDateController.text,
+                          );
+                          bloc.add(
+                            ProductCreated(
+                              productData,
+                              stockId: stockId,
+                              quantity: int.tryParse(
+                                _stockQuantityController.text,
+                              ),
+                            ),
+                          );
+                          Navigator.of(context).pop();
+                        }
+                      },
+                      child: const Text('Salvar'),
+                    ),
+                  ],
+                );
+              },
             );
           },
         );
@@ -328,7 +265,8 @@ class _ProductsPageBodyState extends State<ProductsPageBody> {
   }
 
   void _showDeleteConfirmationDialog() {
-    if (_selectedProductId == null) {
+    final selectedId = _bloc.state.selectedId;
+    if (selectedId == null) {
       _showError('Nenhum produto selecionado para remover.');
       return;
     }
@@ -347,7 +285,7 @@ class _ProductsPageBodyState extends State<ProductsPageBody> {
               ),
               ElevatedButton(
                 onPressed: () {
-                  _deleteProduct(_selectedProductId!);
+                  _bloc.add(ProductDeleted(selectedId));
                   Navigator.of(context).pop();
                 },
                 child: const Text('Confirmar'),
@@ -359,60 +297,71 @@ class _ProductsPageBodyState extends State<ProductsPageBody> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF2B2B2B), Color(0xFF1F1F1F)],
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(36.0),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              flex: 2,
-              child: Column(
+    return BlocConsumer<ProductsBloc, ProductsState>(
+      listenWhen:
+          (previous, current) =>
+              current.message != null && current.message != previous.message,
+      listener: (context, state) {
+        final message = state.message!;
+        message.isError ? _showError(message.text) : _showSuccess(message.text);
+        context.read<ProductsBloc>().add(const ProductsMessageShown());
+      },
+      builder:
+          (context, state) => Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFF2B2B2B), Color(0xFF1F1F1F)],
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(36.0),
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ProductSearchHeader(
-                    title: 'Produtos',
-                    searchController: _searchController,
-                    onSearch: (value) => _fetchProducts(searchQuery: value),
+                  Expanded(
+                    flex: 2,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ProductSearchHeader(
+                          title: 'Produtos',
+                          searchController: _searchController,
+                          onSearch: (value) => _bloc.add(ProductsLoaded(value)),
+                        ),
+                        const Spacer(),
+                        ProductActionButtons(
+                          onAddNew: _showCreateProductDialog,
+                          onRemoveSelected: _showDeleteConfirmationDialog,
+                        ),
+                      ],
+                    ),
                   ),
-                  const Spacer(),
-                  ProductActionButtons(
-                    onAddNew: _showCreateProductDialog,
-                    onRemoveSelected: _showDeleteConfirmationDialog,
+                  const SizedBox(width: 24),
+                  Expanded(
+                    flex: 4,
+                    child: ProductList(
+                      isLoading: state.status == LoadStatus.loading,
+                      error:
+                          state.status == LoadStatus.failure
+                              ? state.message?.text
+                              : null,
+                      products: state.products,
+                      selectedProductId: state.selectedId,
+                      onSelectionChanged:
+                          (product, isSelected) => _bloc.add(
+                            ProductSelected(
+                              (isSelected ?? false) ? product.id : null,
+                            ),
+                          ),
+                      headerColor: ProductsPageBody.mustardYellow,
+                    ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 24),
-            Expanded(
-              flex: 4,
-              child: ProductList(
-                isLoading: _isLoading,
-                error: _error,
-                products: _products,
-                selectedProductId: _selectedProductId,
-                onSelectionChanged: (product, isSelected) {
-                  setState(() {
-                    if (isSelected ?? false) {
-                      _selectedProductId = product['id'];
-                    } else {
-                      _selectedProductId = null;
-                    }
-                  });
-                },
-                headerColor: ProductsPageBody.mustardYellow,
-              ),
-            ),
-          ],
-        ),
-      ),
+          ),
     );
   }
 }

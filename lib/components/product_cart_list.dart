@@ -1,8 +1,10 @@
+import 'package:bratzcaixa/core/money.dart';
+import 'package:bratzcaixa/data/models/cart_item.dart';
 import 'package:flutter/material.dart';
 
 class ProductCartList extends StatelessWidget {
   final bool isLoading;
-  final List<Map<String, dynamic>> cartItems;
+  final List<CartItem> cartItems;
   final ValueSetter<int> onRemoveItem;
 
   const ProductCartList({
@@ -17,9 +19,7 @@ class ProductCartList extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white.withAlpha(230),
-        borderRadius: const BorderRadius.all(
-          Radius.circular(12),
-        ),
+        borderRadius: const BorderRadius.all(Radius.circular(12)),
         boxShadow: const [
           BoxShadow(
             color: Colors.black45,
@@ -32,10 +32,7 @@ class ProductCartList extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 14,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             decoration: const BoxDecoration(
               color: Color(0xFF2E7DFF),
               borderRadius: BorderRadius.only(
@@ -55,47 +52,49 @@ class ProductCartList extends StatelessWidget {
           ),
           isLoading
               ? const Expanded(
-                  child: Center(
-                    child: CircularProgressIndicator(
-                      color: Color(0xFF2E7DFF),
-                    ),
-                  ),
-                )
+                child: Center(
+                  child: CircularProgressIndicator(color: Color(0xFF2E7DFF)),
+                ),
+              )
               : Expanded(
-                  child: SingleChildScrollView(
-                    child: DataTable(
-                      decoration: const BoxDecoration(
-                        color: Colors.white,
-                      ),
-                      columns: const [
-                        DataColumn(label: Text('Item')),
-                        DataColumn(label: Text('Código')),
-                        DataColumn(label: Text('Qtd.')),
-                        DataColumn(label: Text('Valor')),
-                        DataColumn(label: Text('Total')),
-                        DataColumn(label: Text('Ações')),
-                      ],
-                      rows: cartItems.map<DataRow>((item) {
-                        final total = item['sale_value'] * item['quantity'];
-                        return DataRow(
-                          cells: [
-                            DataCell(Text(item['item'] ?? 'N/A')),
-                            DataCell(Text(item['id']?.toString() ?? 'N/A')),
-                            DataCell(Text(item['quantity'].toString())),
-                            DataCell(Text(item['sale_value']?.toStringAsFixed(2) ?? 'N/A')),
-                            DataCell(Text(total.toStringAsFixed(2))),
-                            DataCell(
-                              IconButton(
-                                icon: const Icon(Icons.delete_outline, color: Colors.red),
-                                onPressed: () => onRemoveItem(item['id']),
+                child: SingleChildScrollView(
+                  child: DataTable(
+                    decoration: const BoxDecoration(color: Colors.white),
+                    columns: const [
+                      DataColumn(label: Text('Item')),
+                      DataColumn(label: Text('Código')),
+                      DataColumn(label: Text('Qtd.')),
+                      DataColumn(label: Text('Valor')),
+                      DataColumn(label: Text('Total')),
+                      DataColumn(label: Text('Ações')),
+                    ],
+                    rows:
+                        cartItems.map<DataRow>((item) {
+                          return DataRow(
+                            cells: [
+                              DataCell(Text(item.product.item)),
+                              DataCell(Text('${item.product.id}')),
+                              DataCell(Text('${item.quantity}')),
+                              DataCell(
+                                Text(formatDecimal(item.product.saleCents)),
                               ),
-                            ),
-                          ],
-                        );
-                      }).toList(),
-                    ),
+                              DataCell(Text(formatDecimal(item.lineCents))),
+                              DataCell(
+                                IconButton(
+                                  icon: const Icon(
+                                    Icons.delete_outline,
+                                    color: Colors.red,
+                                  ),
+                                  onPressed:
+                                      () => onRemoveItem(item.product.id),
+                                ),
+                              ),
+                            ],
+                          );
+                        }).toList(),
                   ),
                 ),
+              ),
         ],
       ),
     );

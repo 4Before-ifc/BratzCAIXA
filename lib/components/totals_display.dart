@@ -1,9 +1,11 @@
+import 'package:bratzcaixa/core/money.dart';
 import 'package:flutter/material.dart';
 
 class TotalsDisplay extends StatelessWidget {
-  final double subtotal;
-  final double discount;
-  final double total;
+  // Valores em centavos.
+  final int subtotal;
+  final int discount;
+  final int total;
   final String? clientName;
 
   const TotalsDisplay({
@@ -31,8 +33,14 @@ class TotalsDisplay extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Subtotal', style: TextStyle(color: Colors.white, fontSize: 16)),
-              Text('R\$ ${subtotal.toStringAsFixed(2)}', style: const TextStyle(color: Colors.white, fontSize: 16)),
+              const Text(
+                'Subtotal',
+                style: TextStyle(color: Colors.white, fontSize: 16),
+              ),
+              Text(
+                formatMoney(subtotal),
+                style: const TextStyle(color: Colors.white, fontSize: 16),
+              ),
             ],
           ),
           const SizedBox(height: 8),
@@ -41,8 +49,20 @@ class TotalsDisplay extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Desconto (${clientName ?? ''})', style: const TextStyle(color: Colors.lightGreenAccent, fontSize: 16)),
-                Text('- R\$ ${discount.toStringAsFixed(2)}', style: const TextStyle(color: Colors.lightGreenAccent, fontSize: 16)),
+                Text(
+                  'Desconto (${clientName ?? ''})',
+                  style: const TextStyle(
+                    color: Colors.lightGreenAccent,
+                    fontSize: 16,
+                  ),
+                ),
+                Text(
+                  '- ${formatMoney(discount)}',
+                  style: const TextStyle(
+                    color: Colors.lightGreenAccent,
+                    fontSize: 16,
+                  ),
+                ),
               ],
             ),
           ),
@@ -50,8 +70,22 @@ class TotalsDisplay extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('TOTAL A PAGAR', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
-              Text('R\$ ${total.toStringAsFixed(2)}', style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+              const Text(
+                'TOTAL A PAGAR',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              Text(
+                formatMoney(total),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ],
           ),
         ],

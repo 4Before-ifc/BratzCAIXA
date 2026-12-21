@@ -1,12 +1,13 @@
+import 'package:bratzcaixa/core/money.dart';
+import 'package:bratzcaixa/data/models/product.dart';
 import 'package:flutter/material.dart';
 
 class ProductList extends StatelessWidget {
   final bool isLoading;
   final String? error;
-  final List<dynamic> products;
+  final List<Product> products;
   final int? selectedProductId;
-  final Function(Map<String, dynamic> product, bool? isSelected)
-  onSelectionChanged;
+  final void Function(Product product, bool? isSelected) onSelectionChanged;
   final Color headerColor;
 
   const ProductList({
@@ -85,30 +86,22 @@ class ProductList extends StatelessWidget {
                           rows:
                               products.map<DataRow>((product) {
                                 return DataRow(
-                                  selected: selectedProductId == product['id'],
+                                  selected: selectedProductId == product.id,
                                   onSelectChanged: (isSelected) {
                                     onSelectionChanged(product, isSelected);
                                   },
                                   cells: [
-                                    DataCell(Text(product['item'] ?? 'N/A')),
-                                    DataCell(Text(product['brand'] ?? 'N/A')),
+                                    DataCell(Text(product.item)),
+                                    DataCell(Text(product.brand ?? 'N/A')),
+                                    DataCell(Text(product.category ?? 'N/A')),
                                     DataCell(
-                                      Text(product['category'] ?? 'N/A'),
+                                      Text(formatMoney(product.saleCents)),
                                     ),
                                     DataCell(
-                                      Text(
-                                        'R\$ ${product['sale_value']?.toStringAsFixed(2) ?? 'N/A'}',
-                                      ),
+                                      Text('${product.quantityInStock}'),
                                     ),
                                     DataCell(
-                                      Text(
-                                        product['quantity_in_stock']
-                                                ?.toString() ??
-                                            '0',
-                                      ),
-                                    ),
-                                    DataCell(
-                                      Text(product['expiration_date'] ?? 'N/A'),
+                                      Text(product.expirationDate ?? 'N/A'),
                                     ),
                                   ],
                                 );

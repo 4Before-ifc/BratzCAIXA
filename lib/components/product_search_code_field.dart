@@ -49,7 +49,10 @@ class ProductSearchCodeField extends StatelessWidget {
                 borderSide: BorderSide.none,
                 borderRadius: BorderRadius.all(Radius.circular(8)),
               ),
-              contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+              contentPadding: EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 14,
+              ),
             ),
             onSubmitted: onSubmitted,
           ),

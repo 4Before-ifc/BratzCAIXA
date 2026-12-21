@@ -5,16 +5,15 @@ const Color kPanelBg = Color(0xFFD9D9D9);
 const Color kLabelColor = Colors.white;
 const Color kGreenBtn = Color(0xFF2ED15F);
 
-class SettingsScreen extends StatelessWidget{
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key});
+
   @override
-  Widget build(BuildContext context){
+  Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
         child: Column(
-          children: [
-            const HeaderBar(),
-            const Expanded(child: _SettingsBody()),
-          ],
+          children: [const HeaderBar(), const Expanded(child: _SettingsBody())],
         ),
       ),
     );
@@ -55,10 +54,7 @@ class _SettingsBody extends StatelessWidget {
 }
 
 class _Panel extends StatelessWidget {
-  const _Panel({
-    required this.title,
-    required this.child,
-  });
+  const _Panel({required this.title, required this.child});
 
   final String title;
   final Widget child;
@@ -67,10 +63,14 @@ class _Panel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.08),
+        color: Colors.white.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(10),
         boxShadow: const [
-          BoxShadow(color: Colors.black38, blurRadius: 10, offset: Offset(0, 4)),
+          BoxShadow(
+            color: Colors.black38,
+            blurRadius: 10,
+            offset: Offset(0, 4),
+          ),
         ],
       ),
       child: Column(
@@ -79,7 +79,7 @@ class _Panel extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
             decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.08),
+              color: Colors.white.withValues(alpha: 0.08),
               borderRadius: const BorderRadius.only(
                 topLeft: Radius.circular(10),
                 topRight: Radius.circular(10),
@@ -150,8 +150,13 @@ class _ShortcutsSection extends StatelessWidget {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: kGreenBtn,
                           foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 12,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
                           elevation: 3,
                         ),
                         onPressed: () {},
@@ -177,14 +182,15 @@ class _ShortcutColumn extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: fields
-          .map(
-            (f) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: _LabeledField(label: f.label, hint: f.hint),
-            ),
-          )
-          .toList(),
+      children:
+          fields
+              .map(
+                (f) => Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _LabeledField(label: f.label, hint: f.hint),
+                ),
+              )
+              .toList(),
     );
   }
 }
@@ -208,7 +214,10 @@ class _LabeledField extends StatelessWidget {
           width: 140,
           child: Text(
             label,
-            style: const TextStyle(color: Colors.black87, fontWeight: FontWeight.w600),
+            style: const TextStyle(
+              color: Colors.black87,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
         const SizedBox(width: 10),
@@ -222,7 +231,10 @@ class _LabeledField extends StatelessWidget {
                 hintStyle: const TextStyle(color: Colors.black54),
                 filled: true,
                 fillColor: Colors.white,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(6),
                   borderSide: BorderSide.none,
@@ -248,11 +260,23 @@ class _PreferencesSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _PreferenceRow(label: 'Tema da Interface', values: temas, initial: 'Escuro'),
+          _PreferenceRow(
+            label: 'Tema da Interface',
+            values: temas,
+            initial: 'Escuro',
+          ),
           const SizedBox(height: 10),
-          _PreferenceRow(label: 'Tamanho da Fonte', values: fontes, initial: 'Média'),
+          _PreferenceRow(
+            label: 'Tamanho da Fonte',
+            values: fontes,
+            initial: 'Média',
+          ),
           const SizedBox(height: 10),
-          _PreferenceRow(label: 'Notificação', values: notificacoes, initial: 'Som'),
+          _PreferenceRow(
+            label: 'Notificação',
+            values: notificacoes,
+            initial: 'Som',
+          ),
         ],
       ),
     );
@@ -260,7 +284,11 @@ class _PreferencesSection extends StatelessWidget {
 }
 
 class _PreferenceRow extends StatefulWidget {
-  const _PreferenceRow({required this.label, required this.values, required this.initial});
+  const _PreferenceRow({
+    required this.label,
+    required this.values,
+    required this.initial,
+  });
   final String label;
   final List<String> values;
   final String initial;
@@ -286,7 +314,10 @@ class _PreferenceRowState extends State<_PreferenceRow> {
           width: 160,
           child: Text(
             widget.label,
-            style: const TextStyle(color: Colors.black87, fontWeight: FontWeight.w600),
+            style: const TextStyle(
+              color: Colors.black87,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
         const SizedBox(width: 10),
@@ -294,15 +325,19 @@ class _PreferenceRowState extends State<_PreferenceRow> {
           width: 150,
           height: 28,
           child: DropdownButtonFormField<String>(
-            value: selected,
-            items: widget.values
-                .map((e) => DropdownMenuItem(value: e, child: Text(e)))
-                .toList(),
+            initialValue: selected,
+            items:
+                widget.values
+                    .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                    .toList(),
             onChanged: (v) => setState(() => selected = v ?? widget.initial),
             decoration: InputDecoration(
               filled: true,
               fillColor: Colors.white,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: 0,
+              ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(6),
                 borderSide: BorderSide.none,

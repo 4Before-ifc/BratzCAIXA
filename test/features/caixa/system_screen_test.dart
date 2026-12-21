@@ -16,6 +16,7 @@ class MockCaixaBloc extends MockBloc<CaixaEvent, CaixaState>
 void main() {
   late MockCaixaBloc bloc;
 
+  setUpAll(() => registerFallbackValue(const CaixaMessageShown()));
   setUp(() => bloc = MockCaixaBloc());
 
   Future<void> pumpScreen(WidgetTester tester) async {
@@ -142,6 +143,36 @@ void main() {
       'sha',
     );
     verify(() => bloc.add(const CaixaProductQueryChanged('sha'))).called(1);
+  });
+
+  testWidgets('Enter na busca adiciona o primeiro resultado', (tester) async {
+    when(
+      () => bloc.state,
+    ).thenReturn(const CaixaState(productResults: [shampoo, coca]));
+    await pumpScreen(tester);
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Buscar por nome'),
+      'sha',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    verify(() => bloc.add(const CaixaProductPicked(shampoo))).called(1);
+  });
+
+  testWidgets('Enter durante a busca não adiciona resultado antigo', (
+    tester,
+  ) async {
+    when(
+      () => bloc.state,
+    ).thenReturn(const CaixaState(productResults: [coca], searching: true));
+    await pumpScreen(tester);
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Carregando produtos...'),
+      'sha',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    verifyNever(() => bloc.add(any(that: isA<CaixaProductPicked>())));
   });
 
   testWidgets('finalizar desabilitado com carrinho vazio', (tester) async {

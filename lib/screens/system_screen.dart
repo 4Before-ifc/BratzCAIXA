@@ -433,13 +433,10 @@ class _SystemPageBodyState extends State<SystemPageBody> {
                                     CaixaProductQueryChanged(query),
                                   ),
                               onSubmitted: (_) {
-                                final results =
-                                    context
-                                        .read<CaixaBloc>()
-                                        .state
-                                        .productResults;
-                                if (results.isNotEmpty) {
-                                  _pickProduct(results.first);
+                                final current = context.read<CaixaBloc>().state;
+                                if (!current.searching &&
+                                    current.productResults.isNotEmpty) {
+                                  _pickProduct(current.productResults.first);
                                 }
                               },
                             ),

@@ -218,10 +218,12 @@ class CaixaBloc extends Bloc<CaixaEvent, CaixaState> {
       emit(state.copyWith(productResults: const [], searching: false));
       return;
     }
+    // Marca a busca já na digitação: até a resposta chegar, os resultados
+    // na tela são de um texto antigo e não podem ser escolhidos com Enter.
+    emit(state.copyWith(searching: true));
     await Future<void>.delayed(searchDebounce);
     if (emit.isDone) return;
 
-    emit(state.copyWith(searching: true));
     try {
       final results = await _products.search(query);
       emit(state.copyWith(productResults: results, searching: false));

@@ -185,6 +185,20 @@ void main() {
       },
     );
 
+    test('busca fica marcada como em andamento desde a digitação', () async {
+      when(() => products.search('sha')).thenAnswer((_) async => [shampoo]);
+      final bloc = build();
+      addTearDown(bloc.close);
+
+      bloc.add(const CaixaProductQueryChanged('sha'));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(bloc.state.searching, isTrue);
+
+      await Future<void>.delayed(afterDebounce);
+      expect(bloc.state.searching, isFalse);
+      expect(bloc.state.productResults, [shampoo]);
+    });
+
     blocTest<CaixaBloc, CaixaState>(
       'consulta vazia limpa os resultados',
       build: build,

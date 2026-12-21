@@ -237,6 +237,7 @@ class _SystemPageBodyState extends State<SystemPageBody> {
       'payment_method': paymentMethod,
       'received_value': receivedValue,
       'change': change,
+      'client_id': _selectedClient?['id'],
       'items': itemsPayload,
     };
 

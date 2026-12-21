@@ -1,12 +1,12 @@
+import 'package:bratzcaixa/data/models/client.dart';
 import 'package:flutter/material.dart';
 
 class ClientList extends StatelessWidget {
   final bool isLoading;
   final String? error;
-  final List<dynamic> clients;
+  final List<Client> clients;
   final int? selectedClientId;
-  final Function(Map<String, dynamic> client, bool? isSelected)
-  onSelectionChanged;
+  final void Function(Client client, bool? isSelected) onSelectionChanged;
 
   const ClientList({
     super.key,
@@ -17,8 +17,8 @@ class ClientList extends StatelessWidget {
     required this.onSelectionChanged,
   });
 
-  String _formatDiscounts(Map<String, dynamic>? discounts) {
-    if (discounts == null || discounts.isEmpty) {
+  String _formatDiscounts(Map<String, double> discounts) {
+    if (discounts.isEmpty) {
       return 'Nenhum';
     }
     return discounts.entries
@@ -75,8 +75,7 @@ class ClientList extends StatelessWidget {
                         ],
                         rows:
                             clients.map<DataRow>((client) {
-                              final isSelected =
-                                  selectedClientId == client['id'];
+                              final isSelected = selectedClientId == client.id;
                               return DataRow(
                                 color: WidgetStateProperty.resolveWith<Color?>((
                                   Set<WidgetState> states,
@@ -91,16 +90,16 @@ class ClientList extends StatelessWidget {
                                   onSelectionChanged(client, selected);
                                 },
                                 cells: [
-                                  DataCell(Text(client['name'] ?? 'N/A')),
-                                  DataCell(Text(client['cpf'] ?? 'N/A')),
-                                  DataCell(Text(client['phone'] ?? 'N/A')),
+                                  DataCell(Text(client.name)),
+                                  DataCell(Text(client.cpf)),
+                                  DataCell(Text(client.phone ?? 'N/A')),
                                   DataCell(
                                     Tooltip(
                                       message: _formatDiscounts(
-                                        client['discounts'],
+                                        client.discounts,
                                       ),
                                       child: Text(
-                                        _formatDiscounts(client['discounts']),
+                                        _formatDiscounts(client.discounts),
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                     ),

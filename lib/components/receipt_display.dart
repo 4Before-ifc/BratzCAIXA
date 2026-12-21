@@ -1,12 +1,11 @@
+import 'package:bratzcaixa/core/money.dart';
 import 'package:flutter/material.dart';
 
 class ReceiptDisplay extends StatelessWidget {
-  final double value;
+  /// Valor em centavos.
+  final int value;
 
-  const ReceiptDisplay({
-    super.key,
-    required this.value,
-  });
+  const ReceiptDisplay({super.key, required this.value});
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +33,7 @@ class ReceiptDisplay extends StatelessWidget {
             ),
           ),
           Text(
-            'R\$ ${value.toStringAsFixed(2)}',
+            formatMoney(value),
             style: const TextStyle(
               color: Colors.white,
               fontWeight: FontWeight.w700,

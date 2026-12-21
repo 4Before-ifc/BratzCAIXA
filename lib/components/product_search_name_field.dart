@@ -6,6 +6,7 @@ class ProductSearchNameField extends StatelessWidget {
   final bool isLoading;
   final ValueChanged<String> onChanged;
   final ValueChanged<String> onSubmitted;
+  final bool enabled;
 
   const ProductSearchNameField({
     super.key,
@@ -14,6 +15,7 @@ class ProductSearchNameField extends StatelessWidget {
     required this.isLoading,
     required this.onChanged,
     required this.onSubmitted,
+    this.enabled = true,
   });
 
   @override
@@ -26,7 +28,11 @@ class ProductSearchNameField extends StatelessWidget {
           color: const Color(0xFF2E7DFF),
           borderRadius: BorderRadius.circular(6),
           boxShadow: const [
-            BoxShadow(color: Colors.black45, blurRadius: 8, offset: Offset(0, 3)),
+            BoxShadow(
+              color: Colors.black45,
+              blurRadius: 8,
+              offset: Offset(0, 3),
+            ),
           ],
         ),
         padding: const EdgeInsets.all(15),
@@ -46,9 +52,11 @@ class ProductSearchNameField extends StatelessWidget {
             ),
             TextField(
               controller: controller,
+              enabled: enabled,
               style: const TextStyle(color: Colors.black87),
               decoration: InputDecoration(
-                hintText: isLoading ? 'Carregando produtos...' : 'Buscar por nome',
+                hintText:
+                    isLoading ? 'Carregando produtos...' : 'Buscar por nome',
                 filled: true,
                 fillColor: const Color(0xFFFCFEF2),
                 border: OutlineInputBorder(

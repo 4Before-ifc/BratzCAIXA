@@ -5,11 +5,13 @@ import 'package:flutter/material.dart';
 class ProductSearchCodeField extends StatelessWidget {
   final TextEditingController controller;
   final ValueChanged<String> onSubmitted;
+  final bool enabled;
 
   const ProductSearchCodeField({
     super.key,
     required this.controller,
     required this.onSubmitted,
+    this.enabled = true,
   });
 
   @override
@@ -40,6 +42,7 @@ class ProductSearchCodeField extends StatelessWidget {
           ),
           TextField(
             controller: controller,
+            enabled: enabled,
             style: const TextStyle(color: Colors.black87),
             decoration: const InputDecoration(
               hintText: 'Buscar por código',
@@ -49,7 +52,10 @@ class ProductSearchCodeField extends StatelessWidget {
                 borderSide: BorderSide.none,
                 borderRadius: BorderRadius.all(Radius.circular(8)),
               ),
-              contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+              contentPadding: EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 14,
+              ),
             ),
             onSubmitted: onSubmitted,
           ),

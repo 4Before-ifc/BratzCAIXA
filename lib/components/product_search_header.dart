@@ -50,11 +50,7 @@ class ProductSearchHeader extends StatelessWidget {
             ),
             IconButton(
               onPressed: () => onSearch(searchController.text),
-              icon: const Icon(
-                Icons.search,
-                color: Colors.white,
-                size: 28,
-              ),
+              icon: const Icon(Icons.search, color: Colors.white, size: 28),
             ),
           ],
         ),

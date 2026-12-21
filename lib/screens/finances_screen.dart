@@ -1,17 +1,30 @@
 import 'package:bratzcaixa/components/header.dart';
-import 'package:bratzcaixa/services/api_service.dart';
+import 'package:bratzcaixa/core/money.dart';
+import 'package:bratzcaixa/data/models/sale.dart';
+import 'package:bratzcaixa/data/repositories/sales_repository.dart';
+import 'package:bratzcaixa/features/finances/finances_bloc.dart';
+import 'package:bratzcaixa/features/session/session_bloc.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+/// Rota `/finances`: cria o [FinancesBloc] com o caixa da sessão.
 class FinancesScreen extends StatelessWidget {
   const FinancesScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [HeaderBar(), Expanded(child: FinancesPageBody())],
+    return BlocProvider(
+      create:
+          (context) => FinancesBloc(
+            context.read<SalesRepository>(),
+            context.read<SessionBloc>().state.session?.registerNumber ?? '',
+          )..add(const FinancesLoaded()),
+      child: const Scaffold(
+        body: SafeArea(
+          child: Column(
+            children: [HeaderBar(), Expanded(child: FinancesPageBody())],
+          ),
         ),
       ),
     );
@@ -26,20 +39,10 @@ class FinancesPageBody extends StatefulWidget {
 }
 
 class _FinancesPageBodyState extends State<FinancesPageBody> {
-  final ApiService _apiService = ApiService();
   final TextEditingController _dateController = TextEditingController();
 
-  bool _isLoading = true;
-  String? _error;
-  List<dynamic> _allSales = [];
-  List<dynamic> _filteredSales = [];
+  /// Filtro de data: estado visual da tela, aplicado sobre a lista do bloc.
   DateTime? _selectedDate;
-
-  @override
-  void initState() {
-    super.initState();
-    _fetchSales();
-  }
 
   @override
   void dispose() {
@@ -47,55 +50,20 @@ class _FinancesPageBodyState extends State<FinancesPageBody> {
     super.dispose();
   }
 
-  Future<void> _fetchSales() async {
-    setState(() {
-      _isLoading = true;
-      _error = null;
-    });
-    try {
-      final salesData = await _apiService.fetchMySales();
-      if (!mounted) return;
-      setState(() {
-        _allSales = salesData;
-        _filteredSales = salesData;
-        _isLoading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = e.toString();
-        _isLoading = false;
-      });
-    }
-  }
-
-  void _applyFilter() {
-    if (_selectedDate == null) {
-      setState(() {
-        _filteredSales = _allSales;
-      });
-      return;
-    }
-
-    final filtered =
-        _allSales.where((sale) {
-          final saleDate = DateTime.parse(sale['sell_time']);
-          return saleDate.year == _selectedDate!.year &&
-              saleDate.month == _selectedDate!.month &&
-              saleDate.day == _selectedDate!.day;
-        }).toList();
-
-    setState(() {
-      _filteredSales = filtered;
-    });
+  List<Sale> _applyFilter(List<Sale> sales) {
+    final date = _selectedDate;
+    if (date == null) return sales;
+    return sales.where((sale) {
+      final saleDate = sale.sellTime;
+      return saleDate.year == date.year &&
+          saleDate.month == date.month &&
+          saleDate.day == date.day;
+    }).toList();
   }
 
   void _clearFilter() {
     _dateController.clear();
-    setState(() {
-      _selectedDate = null;
-      _filteredSales = _allSales;
-    });
+    setState(() => _selectedDate = null);
   }
 
   Future<void> _pickDate(BuildContext context) async {
@@ -106,12 +74,9 @@ class _FinancesPageBodyState extends State<FinancesPageBody> {
       firstDate: DateTime(now.year - 1),
       lastDate: now,
     );
-    if (result != null) {
+    if (result != null && mounted) {
       _dateController.text = DateFormat('dd/MM/yyyy').format(result);
-      setState(() {
-        _selectedDate = result;
-      });
-      _applyFilter();
+      setState(() => _selectedDate = result);
     }
   }
 
@@ -133,7 +98,11 @@ class _FinancesPageBodyState extends State<FinancesPageBody> {
             const SizedBox(height: 16),
             _buildFilters(),
             const SizedBox(height: 16),
-            Expanded(child: _buildTableArea()),
+            Expanded(
+              child: BlocBuilder<FinancesBloc, FinancesState>(
+                builder: (context, state) => _buildTableArea(state),
+              ),
+            ),
           ],
         ),
       ),
@@ -190,16 +159,21 @@ class _FinancesPageBodyState extends State<FinancesPageBody> {
     );
   }
 
-  Widget _buildTableArea() {
-    if (_isLoading) {
+  Widget _buildTableArea(FinancesState state) {
+    if (state.status == LoadStatus.loading ||
+        state.status == LoadStatus.initial) {
       return const Center(child: CircularProgressIndicator());
     }
-    if (_error != null) {
+    if (state.status == LoadStatus.failure) {
       return Center(
-        child: Text(_error!, style: const TextStyle(color: Colors.red)),
+        child: Text(
+          state.message?.text ?? '',
+          style: const TextStyle(color: Colors.red),
+        ),
       );
     }
-    if (_filteredSales.isEmpty) {
+    final filteredSales = _applyFilter(state.sales);
+    if (filteredSales.isEmpty) {
       return const Center(
         child: Text(
           'Nenhuma venda encontrada.',
@@ -220,28 +194,19 @@ class _FinancesPageBodyState extends State<FinancesPageBody> {
           DataColumn(label: Text('Pagamento')),
         ],
         rows:
-            _filteredSales.map((sale) {
-              final saleTime = DateTime.parse(sale['sell_time']);
+            filteredSales.map((sale) {
+              final saleTime = sale.sellTime;
 
-              final saleId =
-                  sale['id']
-                      as String?;
+              final saleId = sale.id;
               final displayText =
-                  saleId != null ? '#${saleId.substring(0, 8)}...' : 'ID N/A';
+                  saleId.length <= 8 ? saleId : '#${saleId.substring(0, 8)}...';
 
               return DataRow(
                 cells: [
                   DataCell(Text(DateFormat('dd/MM/yy HH:mm').format(saleTime))),
-                  DataCell(
-                    Tooltip(
-                      message: saleId ?? 'ID Não Disponível',
-                      child: Text(displayText),
-                    ),
-                  ),
-                  DataCell(
-                    Text(sale['total_value']?.toStringAsFixed(2) ?? '0.00'),
-                  ),
-                  DataCell(Text(sale['payment_method'] ?? 'N/A')),
+                  DataCell(Tooltip(message: saleId, child: Text(displayText))),
+                  DataCell(Text(formatDecimal(sale.totalCents))),
+                  DataCell(Text(sale.paymentMethod)),
                 ],
               );
             }).toList(),

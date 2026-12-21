@@ -19,26 +19,27 @@ class HeaderBar extends StatelessWidget {
               // Espaço fixo para o ícone Home, não desloca o alinhamento
               SizedBox(
                 width: 28,
-                child: showHome
-                    ? IconButton(
-                        tooltip: 'Início',
-                        padding: EdgeInsets.zero,
-                        iconSize: 30,
-                        splashRadius: 18,
-                        onPressed: () {
-                          Navigator.of(context).popUntil((route) => route.isFirst);
-                        },
-                        icon: const Icon(
-                          Icons.home_outlined,
-                        ),
-                      )
-                    : const SizedBox.shrink(),
+                child:
+                    showHome
+                        ? IconButton(
+                          tooltip: 'Início',
+                          padding: EdgeInsets.zero,
+                          iconSize: 30,
+                          splashRadius: 18,
+                          onPressed: () {
+                            Navigator.of(
+                              context,
+                            ).popUntil((route) => route.isFirst);
+                          },
+                          icon: const Icon(Icons.home_outlined),
+                        )
+                        : const SizedBox.shrink(),
               ),
               const SizedBox(width: 16),
               Image.asset('assets/logo-bratz.png', height: 50),
             ],
           ),
-          Image.asset('assets/logo-4before.png', height: 100,)
+          Image.asset('assets/logo-4before.png', height: 100),
         ],
       ),
     );

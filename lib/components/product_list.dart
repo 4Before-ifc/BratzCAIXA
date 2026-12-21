@@ -1,13 +1,20 @@
+import 'package:bratzcaixa/core/money.dart';
+import 'package:bratzcaixa/data/models/product.dart';
 import 'package:flutter/material.dart';
 
 class ProductList extends StatelessWidget {
   final bool isLoading;
   final String? error;
-  final List<dynamic> products;
+  final List<Product> products;
   final int? selectedProductId;
-  final Function(Map<String, dynamic> product, bool? isSelected)
-  onSelectionChanged;
+  final void Function(Product product, bool? isSelected) onSelectionChanged;
   final Color headerColor;
+
+  /// Controla a rolagem vertical da tabela (rolagem infinita).
+  final ScrollController? scrollController;
+
+  /// Mostra o indicador de carregamento no rodapé.
+  final bool loadingMore;
 
   const ProductList({
     super.key,
@@ -17,6 +24,8 @@ class ProductList extends StatelessWidget {
     this.selectedProductId,
     required this.onSelectionChanged,
     this.headerColor = Colors.blue,
+    this.scrollController,
+    this.loadingMore = false,
   });
 
   @override
@@ -68,51 +77,55 @@ class ProductList extends StatelessWidget {
                         style: const TextStyle(color: Colors.black54),
                       ),
                     )
-                    // --- CORREÇÃO APLICADA AQUI ---
-                    // Adicionamos um SingleChildScrollView horizontal ao redor da tabela
                     : SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: SingleChildScrollView(
-                        child: DataTable(
-                          columns: const [
-                            DataColumn(label: Text('Item')),
-                            DataColumn(label: Text('Marca')),
-                            DataColumn(label: Text('Categoria')),
-                            DataColumn(label: Text('Preço')),
-                            DataColumn(label: Text('Qtd. Estoque')),
-                            DataColumn(label: Text('Validade')),
+                        controller: scrollController,
+                        child: Column(
+                          children: [
+                            DataTable(
+                              columns: const [
+                                DataColumn(label: Text('Item')),
+                                DataColumn(label: Text('Marca')),
+                                DataColumn(label: Text('Categoria')),
+                                DataColumn(label: Text('Preço')),
+                                DataColumn(label: Text('Qtd. Estoque')),
+                                DataColumn(label: Text('Validade')),
+                              ],
+                              rows:
+                                  products.map<DataRow>((product) {
+                                    return DataRow(
+                                      selected: selectedProductId == product.id,
+                                      onSelectChanged: (isSelected) {
+                                        onSelectionChanged(product, isSelected);
+                                      },
+                                      cells: [
+                                        DataCell(Text(product.item)),
+                                        DataCell(Text(product.brand ?? 'N/A')),
+                                        DataCell(
+                                          Text(product.category ?? 'N/A'),
+                                        ),
+                                        DataCell(
+                                          Text(formatMoney(product.saleCents)),
+                                        ),
+                                        DataCell(
+                                          Text('${product.quantityInStock}'),
+                                        ),
+                                        DataCell(
+                                          Text(product.expirationDate ?? 'N/A'),
+                                        ),
+                                      ],
+                                    );
+                                  }).toList(),
+                            ),
+                            if (loadingMore)
+                              Padding(
+                                padding: const EdgeInsets.all(16),
+                                child: CircularProgressIndicator(
+                                  color: headerColor,
+                                ),
+                              ),
                           ],
-                          rows:
-                              products.map<DataRow>((product) {
-                                return DataRow(
-                                  selected: selectedProductId == product['id'],
-                                  onSelectChanged: (isSelected) {
-                                    onSelectionChanged(product, isSelected);
-                                  },
-                                  cells: [
-                                    DataCell(Text(product['item'] ?? 'N/A')),
-                                    DataCell(Text(product['brand'] ?? 'N/A')),
-                                    DataCell(
-                                      Text(product['category'] ?? 'N/A'),
-                                    ),
-                                    DataCell(
-                                      Text(
-                                        'R\$ ${product['sale_value']?.toStringAsFixed(2) ?? 'N/A'}',
-                                      ),
-                                    ),
-                                    DataCell(
-                                      Text(
-                                        product['quantity_in_stock']
-                                                ?.toString() ??
-                                            '0',
-                                      ),
-                                    ),
-                                    DataCell(
-                                      Text(product['expiration_date'] ?? 'N/A'),
-                                    ),
-                                  ],
-                                );
-                              }).toList(),
                         ),
                       ),
                     ),

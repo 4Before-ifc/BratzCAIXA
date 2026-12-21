@@ -1,12 +1,11 @@
+import 'package:bratzcaixa/core/money.dart';
 import 'package:flutter/material.dart';
 
 class UnitValueDisplay extends StatelessWidget {
-  final double value;
+  /// Valor em centavos.
+  final int value;
 
-  const UnitValueDisplay({
-    super.key,
-    required this.value,
-  });
+  const UnitValueDisplay({super.key, required this.value});
 
   @override
   Widget build(BuildContext context) {
@@ -36,7 +35,7 @@ class UnitValueDisplay extends StatelessWidget {
           ),
           const SizedBox(height: 5),
           Text(
-            'R\$ ${value.toStringAsFixed(2)}',
+            formatMoney(value),
             style: const TextStyle(
               color: Colors.white,
               fontWeight: FontWeight.w700,

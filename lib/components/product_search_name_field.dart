@@ -6,6 +6,7 @@ class ProductSearchNameField extends StatelessWidget {
   final bool isLoading;
   final ValueChanged<String> onChanged;
   final ValueChanged<String> onSubmitted;
+  final bool enabled;
 
   const ProductSearchNameField({
     super.key,
@@ -14,6 +15,7 @@ class ProductSearchNameField extends StatelessWidget {
     required this.isLoading,
     required this.onChanged,
     required this.onSubmitted,
+    this.enabled = true,
   });
 
   @override
@@ -50,6 +52,7 @@ class ProductSearchNameField extends StatelessWidget {
             ),
             TextField(
               controller: controller,
+              enabled: enabled,
               style: const TextStyle(color: Colors.black87),
               decoration: InputDecoration(
                 hintText:

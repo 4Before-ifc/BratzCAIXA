@@ -1,6 +1,7 @@
 import 'package:bratzcaixa/components/client_action_buttons.dart';
 import 'package:bratzcaixa/components/client_list.dart';
 import 'package:bratzcaixa/components/client_search_header.dart';
+import 'package:bratzcaixa/components/create_client_dialog.dart';
 import 'package:bratzcaixa/components/header.dart';
 import 'package:bratzcaixa/features/clients/clients_bloc.dart';
 import 'package:bratzcaixa/data/repositories/client_repository.dart';
@@ -38,37 +39,13 @@ class ClientsPageBody extends StatefulWidget {
 
 class _ClientsPageBodyState extends State<ClientsPageBody> {
   final TextEditingController _clientSearchController = TextEditingController();
-  final TextEditingController _nameController = TextEditingController();
-  final TextEditingController _cpfController = TextEditingController();
-  final TextEditingController _phoneController = TextEditingController();
-  final TextEditingController _notesController = TextEditingController();
-  final TextEditingController _categoryController = TextEditingController();
-  final TextEditingController _percentageController = TextEditingController();
 
   ClientsBloc get _bloc => context.read<ClientsBloc>();
 
   @override
   void dispose() {
     _clientSearchController.dispose();
-    _nameController.dispose();
-    _cpfController.dispose();
-    _phoneController.dispose();
-    _notesController.dispose();
     super.dispose();
-  }
-
-  void _createClient({required String category, required double percentage}) {
-    _bloc.add(
-      ClientCreated(
-        ClientDraft(
-          name: _nameController.text,
-          cpf: _cpfController.text,
-          phone: _phoneController.text.isEmpty ? null : _phoneController.text,
-          notes: _notesController.text.isEmpty ? null : _notesController.text,
-          discounts: {category: percentage},
-        ),
-      ),
-    );
   }
 
   void _showMessage(String message) {
@@ -77,150 +54,12 @@ class _ClientsPageBodyState extends State<ClientsPageBody> {
     ).showSnackBar(SnackBar(content: Text(message)));
   }
 
-  void _showCreateClientDialog() {
-    _nameController.clear();
-    _cpfController.clear();
-    _phoneController.clear();
-    _notesController.clear();
-
-    showDialog(
+  Future<void> _showCreateClientDialog() async {
+    final draft = await showDialog<ClientDraft>(
       context: context,
-      builder: (BuildContext context) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              title: const Text("Novo Cliente"),
-              content: SizedBox(
-                width: 500,
-                child: SingleChildScrollView(
-                  child: ListBody(
-                    children: <Widget>[
-                      TextField(
-                        controller: _nameController,
-                        decoration: const InputDecoration(labelText: 'Nome*'),
-                      ),
-                      TextField(
-                        controller: _cpfController,
-                        decoration: const InputDecoration(labelText: 'CPF*'),
-                      ),
-                      TextField(
-                        controller: _phoneController,
-                        decoration: const InputDecoration(
-                          labelText: 'Telefone (Opcional)',
-                        ),
-                      ),
-                      TextField(
-                        controller: _notesController,
-                        decoration: const InputDecoration(
-                          labelText: 'Observações (Opcional)',
-                        ),
-                      ),
-                      const Divider(height: 30),
-                      const Text(
-                        'Gerenciar Descontos',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: _categoryController,
-                              decoration: const InputDecoration(
-                                labelText: 'Categoria (ex: geral)',
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: TextField(
-                              controller: _percentageController,
-                              decoration: const InputDecoration(
-                                labelText: 'Porcentagem %',
-                              ),
-                              keyboardType: TextInputType.number,
-                            ),
-                          ),
-                          IconButton(
-                            icon: const Icon(
-                              Icons.add_circle,
-                              color: Colors.green,
-                            ),
-                            onPressed: () {
-                              debugPrint('Adicionar desconto');
-                              final category =
-                                  _categoryController.text.trim().toLowerCase();
-                              final percentage = double.tryParse(
-                                _percentageController.text,
-                              );
-                              debugPrint(
-                                'Categoria: $category, Porcentagem: $percentage',
-                              );
-                              if (category.isNotEmpty && percentage != null) {
-                                setDialogState(() {
-                                  // Adiciona o desconto ao estado do diálogo
-                                });
-                                _categoryController.clear();
-                                _percentageController.clear();
-                              }
-                            },
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      // Wrap(
-                      //   spacing: 8.0,
-                      //   runSpacing: 4.0,
-                      //   children: discounts.entries.map((entry) {
-                      //     return Chip(
-                      //       label: Text('${entry.key}: ${entry.value}%'),
-                      //       onDeleted: () {
-                      //         setDialogState(() {
-                      //           discounts.remove(entry.key);
-                      //         });
-                      //       },
-                      //     );
-                      //   }).toList(),
-                      // ),
-                    ],
-                  ),
-                ),
-              ),
-              actions: <Widget>[
-                TextButton(
-                  child: const Text("Cancelar"),
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-                ElevatedButton(
-                  child: const Text("Salvar"),
-                  onPressed: () {
-                    final cpf = _cpfController.text.replaceAll(
-                      RegExp(r'[.-]'),
-                      '',
-                    );
-                    if (_nameController.text.isEmpty || cpf.isEmpty) {
-                      _showMessage('Nome e CPF são obrigatórios.');
-                    } else if (cpf.length != 11) {
-                      _showMessage('O CPF deve conter exatamente 11 dígitos.');
-                    } else {
-                      _createClient(
-                        category: _categoryController.text.trim().toLowerCase(),
-                        percentage:
-                            double.tryParse(_percentageController.text) ?? 0.0,
-                      );
-                      Navigator.of(context).pop();
-                    }
-                  },
-                ),
-              ],
-            );
-          },
-        );
-      },
+      builder: (context) => const CreateClientDialog(),
     );
+    if (draft != null) _bloc.add(ClientCreated(draft));
   }
 
   void _showConfirmationDialog() {

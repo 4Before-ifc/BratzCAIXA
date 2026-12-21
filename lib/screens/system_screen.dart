@@ -329,7 +329,7 @@ class _SystemPageBodyState extends State<SystemPageBody> {
           client != null ? client.name : 'Identificar Cliente',
           style: const TextStyle(color: Colors.white),
         ),
-        onPressed: _showClientSearchDialog,
+        onPressed: state.submitting ? null : _showClientSearchDialog,
         style: OutlinedButton.styleFrom(
           side: const BorderSide(color: Colors.white54),
         ),
@@ -379,7 +379,9 @@ class _SystemPageBodyState extends State<SystemPageBody> {
                 return ListTile(
                   title: Text(product.item),
                   subtitle: Text(formatMoney(product.saleCents)),
-                  trailing: Text('Estoque: ${product.quantityInStock}'),
+                  trailing: Text(
+                    'Estoque: ${product.quantityAvailableForSale}',
+                  ),
                   onTap: () => _pickProduct(product),
                 );
               },
@@ -396,7 +398,7 @@ class _SystemPageBodyState extends State<SystemPageBody> {
               current.message != null && current.message != previous.message,
       listener: _showMessage,
       builder: (context, state) {
-        final totals = state.totals;
+        final totals = state.displayTotals;
         final lastItemValue =
             state.cart.isNotEmpty ? state.cart.last.product.saleCents : 0;
         final result = state.lastResult;
@@ -428,6 +430,7 @@ class _SystemPageBodyState extends State<SystemPageBody> {
                               layerLink: _layerLink,
                               controller: _searchControllerName,
                               isLoading: state.searching,
+                              enabled: !state.submitting,
                               onChanged:
                                   (query) => context.read<CaixaBloc>().add(
                                     CaixaProductQueryChanged(query),
@@ -446,6 +449,7 @@ class _SystemPageBodyState extends State<SystemPageBody> {
                         ProductSearchCodeField(
                           controller: _searchControllerCode,
                           onSubmitted: _submitCode,
+                          enabled: !state.submitting,
                         ),
                         _buildClientButton(state),
                         _finalizarVendaButton(state),
@@ -460,6 +464,7 @@ class _SystemPageBodyState extends State<SystemPageBody> {
                             child: ProductCartList(
                               isLoading: false,
                               cartItems: state.cart,
+                              enabled: !state.submitting,
                               onRemoveItem:
                                   (productId) => context.read<CaixaBloc>().add(
                                     CaixaItemRemoved(productId),
@@ -493,7 +498,7 @@ class _SystemPageBodyState extends State<SystemPageBody> {
                   ],
                 ),
               ),
-              if (state.productResults.isNotEmpty)
+              if (state.productResults.isNotEmpty && !state.submitting)
                 _buildSearchResultsOverlay(state.productResults),
             ],
           ),

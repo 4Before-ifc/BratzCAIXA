@@ -47,9 +47,11 @@ lib/
   envia só os itens, a forma de pagamento, o cliente e o valor recebido. O
   servidor calcula os valores. Antes de fechar, o caixa mostra subtotal,
   desconto e total calculados localmente com as mesmas regras. Depois de
-  registrar, mostra o que a API devolveu.
-- Uma venda que falha (por exemplo, por queda de rede) é reenviada com o mesmo
-  `id`, e a API não a registra duas vezes.
+  registrar, a tela mostra o subtotal, o desconto, o total, o valor recebido e
+  o troco devolvidos pela API.
+- Não há reenvio automático. Se a venda falhar (por exemplo, por queda de
+  rede), o carrinho continua na tela e o operador tenta de novo; o bloc
+  reaproveita o mesmo `id`, e a API não registra a venda duas vezes.
 
 ## Testes
 
@@ -66,10 +68,11 @@ A CI (GitHub Actions) roda `flutter analyze`, `flutter test` e
 
 ## Limitação conhecida
 
-A checagem de estoque no caixa é só um aviso antecipado: ela usa a soma de
-todos os estoques do produto, enquanto a venda debita apenas o estoque
-`Geral`. Quem decide é a API, que recusa a venda com uma mensagem (409) se
-faltar estoque.
+A checagem de estoque no caixa é só um aviso antecipado: ela considera apenas
+o estoque `Geral` (`quantity_available_for_sale`, o único que a venda debita),
+não a soma de todos os estoques. Quem decide é a API, que recusa a venda com
+uma mensagem (409) se faltar estoque. Com uma API antiga, que ainda não envia
+esse campo, o app usa a soma dos estoques (`quantity_in_stock`).
 
 ## Licença
 

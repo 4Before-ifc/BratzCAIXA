@@ -198,7 +198,8 @@ class _FinancesPageBodyState extends State<FinancesPageBody> {
               final saleTime = sale.sellTime;
 
               final saleId = sale.id;
-              final displayText = '#${saleId.substring(0, 8)}...';
+              final displayText =
+                  saleId.length <= 8 ? saleId : '#${saleId.substring(0, 8)}...';
 
               return DataRow(
                 cells: [

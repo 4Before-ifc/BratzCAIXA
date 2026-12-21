@@ -27,6 +27,11 @@ final class ProductsLoaded extends ProductsEvent {
   List<Object?> get props => [query];
 }
 
+/// Pede a próxima página da listagem atual (rolagem infinita).
+final class ProductsNextPageRequested extends ProductsEvent {
+  const ProductsNextPageRequested();
+}
+
 /// Cria o produto e, se vierem [stockId] e [quantity] > 0, já o coloca no
 /// estoque.
 final class ProductCreated extends ProductsEvent {
@@ -76,6 +81,10 @@ class ProductsState extends Equatable {
     this.selectedId,
     this.message,
     this.query = '',
+    this.page = 0,
+    this.hasMore = false,
+    this.loadingMore = false,
+    this.nextPageError = false,
   });
 
   final LoadStatus status;
@@ -87,6 +96,14 @@ class ProductsState extends Equatable {
   /// Última consulta usada, para recarregar depois de criar ou remover.
   final String query;
 
+  /// Última página já carregada (0 antes da primeira).
+  final int page;
+  final bool hasMore;
+  final bool loadingMore;
+
+  /// A última página pedida falhou; a tela não repete sozinha, só ao rolar.
+  final bool nextPageError;
+
   ProductsState copyWith({
     LoadStatus? status,
     List<Product>? products,
@@ -94,6 +111,10 @@ class ProductsState extends Equatable {
     int? Function()? selectedId,
     FeedbackMessage? Function()? message,
     String? query,
+    int? page,
+    bool? hasMore,
+    bool? loadingMore,
+    bool? nextPageError,
   }) {
     return ProductsState(
       status: status ?? this.status,
@@ -102,6 +123,10 @@ class ProductsState extends Equatable {
       selectedId: selectedId != null ? selectedId() : this.selectedId,
       message: message != null ? message() : this.message,
       query: query ?? this.query,
+      page: page ?? this.page,
+      hasMore: hasMore ?? this.hasMore,
+      loadingMore: loadingMore ?? this.loadingMore,
+      nextPageError: nextPageError ?? this.nextPageError,
     );
   }
 
@@ -113,6 +138,10 @@ class ProductsState extends Equatable {
     selectedId,
     message,
     query,
+    page,
+    hasMore,
+    loadingMore,
+    nextPageError,
   ];
 }
 
@@ -124,6 +153,9 @@ class ProductsBloc extends Bloc<ProductsEvent, ProductsState> {
       (event, emit) => _load(event.query, emit),
       transformer: restartable(),
     );
+    // concurrent: um pedido antigo em voo nao pode segurar o handler apos
+    // recarregar; a guarda por loadingMore evita pedidos duplicados.
+    on<ProductsNextPageRequested>(_onNextPage, transformer: concurrent());
     on<ProductCreated>(_onCreated);
     on<ProductDeleted>(_onDeleted);
     on<ProductSelected>(
@@ -136,24 +168,78 @@ class ProductsBloc extends Bloc<ProductsEvent, ProductsState> {
   final ProductRepository _products;
   final StockRepository _stocks;
 
+  /// Muda a cada recarga; uma página pedida antes dela é descartada ao chegar.
+  int _generation = 0;
+
   void _error(Object e, Emitter<ProductsState> emit) =>
       emit(state.copyWith(message: () => FeedbackMessage.error(errorText(e))));
 
   Future<void> _load(String query, Emitter<ProductsState> emit) async {
+    final generation = ++_generation;
     emit(
       state.copyWith(
         status: LoadStatus.loading,
         selectedId: () => null,
         query: query,
+        loadingMore: false,
+        nextPageError: false,
       ),
     );
     try {
-      final products = await _products.search(query);
-      emit(state.copyWith(status: LoadStatus.success, products: products));
+      final result = await _products.listPage(query, 1);
+      if (generation != _generation) return;
+      emit(
+        state.copyWith(
+          status: LoadStatus.success,
+          products: result.products,
+          page: 1,
+          hasMore: result.hasMore,
+        ),
+      );
     } catch (e) {
+      if (generation != _generation) return;
       emit(
         state.copyWith(
           status: LoadStatus.failure,
+          message: () => FeedbackMessage.error(errorText(e)),
+        ),
+      );
+    }
+  }
+
+  Future<void> _onNextPage(
+    ProductsNextPageRequested event,
+    Emitter<ProductsState> emit,
+  ) async {
+    if (!state.hasMore ||
+        state.loadingMore ||
+        state.status != LoadStatus.success) {
+      return;
+    }
+    final generation = _generation;
+    final nextPage = state.page + 1;
+    emit(state.copyWith(loadingMore: true, nextPageError: false));
+    try {
+      final result = await _products.listPage(state.query, nextPage);
+      if (generation != _generation) return;
+      final known = {for (final product in state.products) product.id};
+      emit(
+        state.copyWith(
+          products: [
+            ...state.products,
+            ...result.products.where((product) => !known.contains(product.id)),
+          ],
+          page: nextPage,
+          hasMore: result.hasMore,
+          loadingMore: false,
+        ),
+      );
+    } catch (e) {
+      if (generation != _generation) return;
+      emit(
+        state.copyWith(
+          loadingMore: false,
+          nextPageError: true,
           message: () => FeedbackMessage.error(errorText(e)),
         ),
       );

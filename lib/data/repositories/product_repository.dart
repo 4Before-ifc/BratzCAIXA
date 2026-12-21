@@ -42,6 +42,17 @@ class ProductDraft extends Equatable {
   ];
 }
 
+/// Uma página de `GET /products` e a indicação de que há mais páginas.
+class ProductPage extends Equatable {
+  const ProductPage({required this.products, required this.hasMore});
+
+  final List<Product> products;
+  final bool hasMore;
+
+  @override
+  List<Object?> get props => [products, hasMore];
+}
+
 class ProductRepository {
   ProductRepository(this._api);
 
@@ -56,6 +67,23 @@ class ProductRepository {
       query: {if (query.isNotEmpty) 'item': query, 'per_page': '$pageSize'},
     );
     return _products(data['products']);
+  }
+
+  /// Uma página da listagem (`GET /products?page=&per_page=`). A API devolve
+  /// `current_page` e `pages`; há mais páginas enquanto `current_page < pages`.
+  Future<ProductPage> listPage(String query, int page) async {
+    final data = await _api.get(
+      '/products',
+      query: {
+        if (query.isNotEmpty) 'item': query,
+        'page': '$page',
+        'per_page': '$pageSize',
+      },
+    );
+    final products = _products(data['products']);
+    final current = (data['current_page'] as num?)?.toInt() ?? page;
+    final pages = (data['pages'] as num?)?.toInt() ?? current;
+    return ProductPage(products: products, hasMore: current < pages);
   }
 
   Future<Product> getById(int id) async {

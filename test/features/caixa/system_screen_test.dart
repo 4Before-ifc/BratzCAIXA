@@ -1,5 +1,6 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:bratzcaixa/app/theme.dart';
+import 'package:bratzcaixa/data/models/cart_item.dart';
 import 'package:bratzcaixa/data/models/sale.dart';
 import 'package:bratzcaixa/features/caixa/caixa_bloc.dart';
 import 'package:bratzcaixa/screens/system_screen.dart';
@@ -57,6 +58,28 @@ void main() {
     expect(find.text('25.98'), findsOneWidget);
   });
 
+  testWidgets('durante o envio os controles do carrinho ficam desabilitados', (
+    tester,
+  ) async {
+    when(() => bloc.state).thenReturn(
+      const CaixaState(cart: carrinho, client: cliente, submitting: true),
+    );
+    await pumpScreen(tester);
+
+    final fields = tester.widgetList<TextField>(find.byType(TextField));
+    expect(fields, isNotEmpty);
+    expect(fields.every((f) => f.enabled == false), isTrue);
+    final buttons = tester.widgetList<ButtonStyleButton>(
+      find.byType(ButtonStyleButton),
+    );
+    expect(buttons.every((b) => b.onPressed == null), isTrue);
+    final deletes = tester.widgetList<IconButton>(
+      find.widgetWithIcon(IconButton, Icons.delete_outline),
+    );
+    expect(deletes.length, 2);
+    expect(deletes.every((b) => b.onPressed == null), isTrue);
+  });
+
   testWidgets('recebido e troco mostram o resultado da API', (tester) async {
     when(() => bloc.state).thenReturn(
       const CaixaState(
@@ -74,6 +97,46 @@ void main() {
 
     expect(find.text('R\$ 50.00'), findsOneWidget);
     expect(find.text('R\$ 18.43'), findsOneWidget);
+  });
+
+  testWidgets('depois da venda os totais são os devolvidos pela API', (
+    tester,
+  ) async {
+    when(() => bloc.state).thenReturn(
+      const CaixaState(
+        lastResult: SaleResult(
+          sellId: 'x',
+          subtotalCents: 4200,
+          discountCents: 210,
+          totalCents: 3990,
+          receivedCents: 5000,
+          changeCents: 1010,
+        ),
+      ),
+    );
+    await pumpScreen(tester);
+
+    expect(find.text('R\$ 42.00'), findsOneWidget);
+    expect(find.text('- R\$ 2.10'), findsOneWidget);
+    expect(find.text('R\$ 39.90'), findsOneWidget);
+  });
+
+  testWidgets('carrinho novo volta aos totais locais', (tester) async {
+    when(() => bloc.state).thenReturn(
+      const CaixaState(
+        cart: [CartItem(product: coca, quantity: 1)],
+        lastResult: SaleResult(
+          sellId: 'x',
+          subtotalCents: 4200,
+          discountCents: 210,
+          totalCents: 3990,
+        ),
+      ),
+    );
+    await pumpScreen(tester);
+
+    expect(find.text('R\$ 42.00'), findsNothing);
+    expect(find.text('R\$ 9.99'), findsWidgets);
   });
 
   testWidgets('mensagem do estado aparece para o operador', (tester) async {

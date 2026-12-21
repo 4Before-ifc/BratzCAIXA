@@ -135,6 +135,20 @@ class CaixaState extends Equatable {
 
   CartTotals get totals => computeTotals(cart, client);
 
+  /// Totais da tela: depois da venda, os devolvidos pela API; ao começar um
+  /// carrinho novo, de novo os calculados localmente.
+  CartTotals get displayTotals {
+    final result = lastResult;
+    if (cart.isEmpty && result != null) {
+      return CartTotals(
+        subtotalCents: result.subtotalCents,
+        discountCents: result.discountCents,
+        totalCents: result.totalCents,
+      );
+    }
+    return totals;
+  }
+
   CaixaState copyWith({
     List<CartItem>? cart,
     Client? Function()? client,
@@ -241,6 +255,7 @@ class CaixaBloc extends Bloc<CaixaEvent, CaixaState> {
     CaixaProductCodeSubmitted event,
     Emitter<CaixaState> emit,
   ) async {
+    if (state.submitting) return;
     final code = event.code.trim();
     if (code.isEmpty) return;
     final notFound = CaixaMessage.error(
@@ -285,6 +300,7 @@ class CaixaBloc extends Bloc<CaixaEvent, CaixaState> {
   }
 
   void _onProductPicked(CaixaProductPicked event, Emitter<CaixaState> emit) {
+    if (state.submitting) return;
     emit(state.copyWith(productResults: const []));
     _addToCart(
       event.product,
@@ -293,22 +309,24 @@ class CaixaBloc extends Bloc<CaixaEvent, CaixaState> {
     );
   }
 
-  /// Soma uma unidade de [product], respeitando o estoque conhecido. É só um
+  /// Soma uma unidade de [product], respeitando o estoque `Geral` conhecido. É só um
   /// aviso antecipado: quem decide o estoque é a API.
   void _addToCart(
     Product product,
     Emitter<CaixaState> emit,
     CaixaMessage onSuccess,
   ) {
+    // A busca por código termina depois de um possível início de envio.
+    if (state.submitting) return;
     final index = state.cart.indexWhere((i) => i.product.id == product.id);
     final inCart = index >= 0 ? state.cart[index].quantity : 0;
-    if (inCart + 1 > product.quantityInStock) {
+    if (inCart + 1 > product.quantityAvailableForSale) {
       emit(
         state.copyWith(
           message:
               () => CaixaMessage.error(
                 'Estoque insuficiente para ${product.item}. '
-                'Disponível: ${product.quantityInStock}',
+                'Disponível: ${product.quantityAvailableForSale}',
               ),
         ),
       );
@@ -332,6 +350,7 @@ class CaixaBloc extends Bloc<CaixaEvent, CaixaState> {
   }
 
   void _onItemRemoved(CaixaItemRemoved event, Emitter<CaixaState> emit) {
+    if (state.submitting) return;
     emit(
       state.copyWith(
         cart: state.cart.where((i) => i.product.id != event.productId).toList(),
@@ -358,6 +377,7 @@ class CaixaBloc extends Bloc<CaixaEvent, CaixaState> {
   }
 
   void _onClientSelected(CaixaClientSelected event, Emitter<CaixaState> emit) {
+    if (state.submitting) return;
     final changed = event.client != state.client;
     emit(
       state.copyWith(
@@ -372,7 +392,7 @@ class CaixaBloc extends Bloc<CaixaEvent, CaixaState> {
     CaixaPaymentSubmitted event,
     Emitter<CaixaState> emit,
   ) async {
-    if (state.cart.isEmpty) return;
+    if (state.submitting || state.cart.isEmpty) return;
     final cash = isCashPayment(event.method);
     if (!paymentAllowed(
       event.method,

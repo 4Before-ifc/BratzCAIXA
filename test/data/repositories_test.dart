@@ -177,6 +177,40 @@ void main() {
       expect(requests.single.url.queryParameters, {'per_page': '20'});
     });
 
+    test(
+      'ProductRepository.listPage envia page e per_page e lê hasMore',
+      () async {
+        final (api, requests) = apiWith(
+          (_) => ok({
+            'products': [shampooJson],
+            'total': 45,
+            'pages': 3,
+            'current_page': 2,
+          }),
+        );
+        final page = await ProductRepository(api).listPage('sha', 2);
+        expect(requests.single.url.queryParameters, {
+          'item': 'sha',
+          'page': '2',
+          'per_page': '20',
+        });
+        expect(page.products, [shampoo]);
+        expect(page.hasMore, isTrue);
+      },
+    );
+
+    test('ProductRepository.listPage na última página não tem mais', () async {
+      final (api, requests) = apiWith(
+        (_) => ok({'products': [], 'total': 45, 'pages': 3, 'current_page': 3}),
+      );
+      final page = await ProductRepository(api).listPage('', 3);
+      expect(requests.single.url.queryParameters, {
+        'page': '3',
+        'per_page': '20',
+      });
+      expect(page.hasMore, isFalse);
+    });
+
     test('ProductRepository.getById', () async {
       final (api, requests) = apiWith((_) => ok(shampooJson));
       expect(await ProductRepository(api).getById(1), shampoo);

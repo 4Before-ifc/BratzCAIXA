@@ -4,6 +4,16 @@ import 'package:equatable/equatable.dart';
 int? _optionalCents(Object? value) =>
     value is num ? centsFromJson(value) : null;
 
+final RegExp _hasTimeZone = RegExp(r'T.*(Z|[+-]\d{2}(:?\d{2})?)$');
+
+/// A API grava `sell_time` em UTC e o devolve, em geral, sem fuso
+/// (`2026-12-21T23:30:00`). Sem `Z` nem `±hh:mm`, o texto é UTC; o resultado
+/// é sempre hora local.
+DateTime parseSellTime(String text) {
+  final raw = text.trim();
+  return DateTime.parse(_hasTimeZone.hasMatch(raw) ? raw : '${raw}Z').toLocal();
+}
+
 /// Venda já registrada (histórico do caixa).
 class Sale extends Equatable {
   const Sale({
@@ -17,7 +27,7 @@ class Sale extends Equatable {
 
   factory Sale.fromJson(Map<String, dynamic> json) => Sale(
     id: json['id'] as String,
-    sellTime: DateTime.parse(json['sell_time'] as String),
+    sellTime: parseSellTime(json['sell_time'] as String),
     totalCents: centsFromJson(json['total_value'] as num? ?? 0),
     paymentMethod: json['payment_method'] as String? ?? '',
     receivedCents: _optionalCents(json['received_value']),

@@ -92,7 +92,10 @@ void main() {
     expect(s.totalCents, 3157);
     expect(s.receivedCents, 5000);
     expect(s.changeCents, 1843);
-    expect(s.sellTime, DateTime.utc(2026, 12, 20, 10, 30));
+    expect(
+      s.sellTime.isAtSameMomentAs(DateTime.utc(2026, 12, 20, 10, 30)),
+      isTrue,
+    );
   });
 
   test('SaleResult.fromJson aceita nulos fora do dinheiro', () {
@@ -127,5 +130,55 @@ void main() {
       const CartItem(product: p, quantity: 1).copyWith(quantity: 2).quantity,
       2,
     );
+  });
+
+  test('Product.fromJson lê quantity_available_for_sale, com fallback', () {
+    final nova = Product.fromJson({
+      'id': 1,
+      'item': 'Shampoo',
+      'sale_value': 10,
+      'quantity_in_stock': 10,
+      'quantity_available_for_sale': 1,
+    });
+    expect(nova.quantityInStock, 10);
+    expect(nova.quantityAvailableForSale, 1);
+
+    final zero = Product.fromJson({
+      'id': 1,
+      'item': 'Shampoo',
+      'sale_value': 10,
+      'quantity_in_stock': 10,
+      'quantity_available_for_sale': 0,
+    });
+    expect(zero.quantityAvailableForSale, 0);
+
+    final antiga = Product.fromJson({
+      'id': 2,
+      'item': 'Coca',
+      'sale_value': 10,
+      'quantity_in_stock': 7,
+    });
+    expect(antiga.quantityAvailableForSale, 7);
+  });
+
+  group('Sale.fromJson sell_time', () {
+    final esperado = DateTime.utc(2026, 12, 22, 1, 30);
+
+    for (final texto in [
+      '2026-12-22T01:30:00',
+      '2026-12-22T01:30:00Z',
+      '2026-12-22T01:30:00+00:00',
+      '2026-12-21T22:30:00-03:00',
+    ]) {
+      test('"$texto" é o mesmo instante, em hora local', () {
+        final sale = Sale.fromJson({
+          'id': 'abc',
+          'sell_time': texto,
+          'total_value': 10,
+        });
+        expect(sale.sellTime.isUtc, isFalse);
+        expect(sale.sellTime.isAtSameMomentAs(esperado), isTrue);
+      });
+    }
   });
 }

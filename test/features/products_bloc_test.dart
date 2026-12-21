@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:bratzcaixa/core/api_client.dart';
 import 'package:bratzcaixa/data/models/product.dart';
@@ -32,6 +34,7 @@ void main() {
   late MockStockRepository stocks;
 
   setUpAll(() => registerFallbackValue(draft));
+
   setUp(() {
     products = MockProductRepository();
     stocks = MockStockRepository();
@@ -42,9 +45,9 @@ void main() {
   blocTest<ProductsBloc, ProductsState>(
     'ProductsLoaded traz a lista do repositório',
     setUp:
-        () => when(
-          () => products.search('sha'),
-        ).thenAnswer((_) async => [shampoo]),
+        () => when(() => products.listPage('sha', 1)).thenAnswer(
+          (_) async => const ProductPage(products: [shampoo], hasMore: false),
+        ),
     build: build,
     act: (bloc) => bloc.add(const ProductsLoaded('sha')),
     expect:
@@ -54,6 +57,7 @@ void main() {
             status: LoadStatus.success,
             products: [shampoo],
             query: 'sha',
+            page: 1,
           ),
         ],
   );
@@ -62,7 +66,7 @@ void main() {
     'erro ao carregar mantém a lista anterior e mostra a mensagem',
     setUp:
         () => when(
-          () => products.search(any()),
+          () => products.listPage(any(), any()),
         ).thenThrow(const ApiException(500, 'Falha.')),
     build: build,
     seed:
@@ -85,7 +89,10 @@ void main() {
       when(
         () => stocks.add(stockId: 1, productId: 7, quantity: 5),
       ).thenAnswer((_) async {});
-      when(() => products.search('')).thenAnswer((_) async => [shampoo, novo]);
+      when(() => products.listPage('', 1)).thenAnswer(
+        (_) async =>
+            const ProductPage(products: [shampoo, novo], hasMore: false),
+      );
     },
     build: build,
     act:
@@ -93,7 +100,7 @@ void main() {
             bloc.add(const ProductCreated(draft, stockId: 1, quantity: 5)),
     verify: (bloc) {
       verify(() => stocks.add(stockId: 1, productId: 7, quantity: 5)).called(1);
-      verify(() => products.search('')).called(1);
+      verify(() => products.listPage('', 1)).called(1);
       expect(bloc.state.products, [shampoo, novo]);
       expect(
         bloc.state.message,
@@ -106,7 +113,9 @@ void main() {
     'ProductCreated sem quantidade não mexe no estoque',
     setUp: () {
       when(() => products.create(draft)).thenAnswer((_) async => novo);
-      when(() => products.search(any())).thenAnswer((_) async => [novo]);
+      when(() => products.listPage(any(), any())).thenAnswer(
+        (_) async => const ProductPage(products: [novo], hasMore: false),
+      );
     },
     build: build,
     seed: () => const ProductsState(query: 'sab'),
@@ -119,7 +128,7 @@ void main() {
           quantity: any(named: 'quantity'),
         ),
       );
-      verify(() => products.search('sab')).called(1);
+      verify(() => products.listPage('sab', 1)).called(1);
       expect(
         bloc.state.message,
         const FeedbackMessage.success('Produto "Sabonete" criado com sucesso!'),
@@ -134,14 +143,16 @@ void main() {
       when(
         () => stocks.add(stockId: 1, productId: 7, quantity: 5),
       ).thenThrow(const ApiException(404, 'Estoque não encontrado.'));
-      when(() => products.search(any())).thenAnswer((_) async => [novo]);
+      when(() => products.listPage(any(), any())).thenAnswer(
+        (_) async => const ProductPage(products: [novo], hasMore: false),
+      );
     },
     build: build,
     act:
         (bloc) =>
             bloc.add(const ProductCreated(draft, stockId: 1, quantity: 5)),
     verify: (bloc) {
-      verify(() => products.search('')).called(1);
+      verify(() => products.listPage('', 1)).called(1);
       expect(
         bloc.state.message,
         const FeedbackMessage.error('Estoque não encontrado.'),
@@ -169,7 +180,9 @@ void main() {
     'remover recarrega a lista',
     setUp: () {
       when(() => products.delete(1)).thenAnswer((_) async {});
-      when(() => products.search('')).thenAnswer((_) async => []);
+      when(() => products.listPage('', 1)).thenAnswer(
+        (_) async => const ProductPage(products: [], hasMore: false),
+      );
     },
     build: build,
     seed:
@@ -272,4 +285,231 @@ void main() {
     act: (bloc) => bloc.add(const ProductsMessageShown()),
     expect: () => <ProductsState>[],
   );
+
+  group('paginação', () {
+    List<Product> pagina(int de, int ate) => [
+      for (var id = de; id <= ate; id++)
+        Product(
+          id: id,
+          item: 'Produto $id',
+          saleCents: 100,
+          quantityInStock: 1,
+        ),
+    ];
+
+    blocTest<ProductsBloc, ProductsState>(
+      'carrega duas páginas e acumula 20 + N itens',
+      setUp: () {
+        when(() => products.listPage('', 1)).thenAnswer(
+          (_) async => ProductPage(products: pagina(1, 20), hasMore: true),
+        );
+        when(() => products.listPage('', 2)).thenAnswer(
+          (_) async => ProductPage(products: pagina(21, 27), hasMore: false),
+        );
+      },
+      build: build,
+      act: (bloc) async {
+        bloc.add(const ProductsLoaded());
+        await Future<void>.delayed(Duration.zero);
+        bloc.add(const ProductsNextPageRequested());
+      },
+      verify: (bloc) {
+        expect(bloc.state.products, hasLength(27));
+        expect(bloc.state.products.map((p) => p.id), [
+          for (var id = 1; id <= 27; id++) id,
+        ]);
+        expect(bloc.state.page, 2);
+        expect(bloc.state.hasMore, isFalse);
+        expect(bloc.state.loadingMore, isFalse);
+      },
+    );
+
+    blocTest<ProductsBloc, ProductsState>(
+      'não duplica itens se a página repetir ids',
+      setUp: () {
+        when(() => products.listPage('', 2)).thenAnswer(
+          (_) async => ProductPage(products: pagina(20, 22), hasMore: false),
+        );
+      },
+      build: build,
+      seed:
+          () => ProductsState(
+            status: LoadStatus.success,
+            products: pagina(1, 20),
+            page: 1,
+            hasMore: true,
+          ),
+      act: (bloc) => bloc.add(const ProductsNextPageRequested()),
+      verify: (bloc) => expect(bloc.state.products, hasLength(22)),
+    );
+
+    blocTest<ProductsBloc, ProductsState>(
+      'ignora o pedido quando hasMore é falso',
+      build: build,
+      seed:
+          () => const ProductsState(
+            status: LoadStatus.success,
+            products: [shampoo],
+            page: 1,
+          ),
+      act: (bloc) => bloc.add(const ProductsNextPageRequested()),
+      expect: () => <ProductsState>[],
+      verify: (_) => verifyNever(() => products.listPage(any(), any())),
+    );
+
+    blocTest<ProductsBloc, ProductsState>(
+      'ignora o pedido enquanto já está carregando e não dispara duas cargas',
+      setUp: () {
+        final completer = Completer<ProductPage>();
+        when(
+          () => products.listPage('', 2),
+        ).thenAnswer((_) => completer.future);
+        addTearDown(
+          () => completer.complete(
+            const ProductPage(products: [novo], hasMore: false),
+          ),
+        );
+      },
+      build: build,
+      seed:
+          () => const ProductsState(
+            status: LoadStatus.success,
+            products: [shampoo],
+            page: 1,
+            hasMore: true,
+          ),
+      act: (bloc) async {
+        bloc.add(const ProductsNextPageRequested());
+        await Future<void>.delayed(Duration.zero);
+        bloc.add(const ProductsNextPageRequested());
+        bloc.add(const ProductsNextPageRequested());
+      },
+      verify: (bloc) {
+        expect(bloc.state.loadingMore, isTrue);
+        verify(() => products.listPage('', 2)).called(1);
+      },
+    );
+
+    blocTest<ProductsBloc, ProductsState>(
+      'recarregar durante a carga da próxima página descarta o resultado antigo',
+      setUp: () {
+        final antiga = Completer<ProductPage>();
+        when(() => products.listPage('', 2)).thenAnswer((_) => antiga.future);
+        when(() => products.listPage('', 1)).thenAnswer(
+          (_) async => const ProductPage(products: [novo], hasMore: false),
+        );
+        addTearDown(
+          () => antiga.complete(
+            const ProductPage(products: [shampoo], hasMore: true),
+          ),
+        );
+      },
+      build: build,
+      seed:
+          () => const ProductsState(
+            status: LoadStatus.success,
+            products: [shampoo],
+            page: 1,
+            hasMore: true,
+          ),
+      act: (bloc) async {
+        bloc.add(const ProductsNextPageRequested());
+        await Future<void>.delayed(Duration.zero);
+        bloc.add(const ProductsLoaded());
+      },
+      verify: (bloc) {
+        expect(bloc.state.products, [novo]);
+        expect(bloc.state.page, 1);
+        expect(bloc.state.hasMore, isFalse);
+        expect(bloc.state.loadingMore, isFalse);
+      },
+    );
+
+    blocTest<ProductsBloc, ProductsState>(
+      'falha ao carregar a proxima pagina marca nextPageError e nao repete sozinha',
+      setUp: () {
+        when(
+          () => products.listPage('', 2),
+        ).thenThrow(const ApiException(500, 'Falha'));
+      },
+      build: build,
+      seed:
+          () => const ProductsState(
+            status: LoadStatus.success,
+            products: [shampoo],
+            page: 1,
+            hasMore: true,
+          ),
+      act: (bloc) => bloc.add(const ProductsNextPageRequested()),
+      verify: (bloc) {
+        expect(bloc.state.nextPageError, isTrue);
+        expect(bloc.state.loadingMore, isFalse);
+        expect(bloc.state.hasMore, isTrue);
+      },
+    );
+
+    blocTest<ProductsBloc, ProductsState>(
+      'recarregar limpa nextPageError',
+      setUp: () {
+        when(() => products.listPage('', 1)).thenAnswer(
+          (_) async => const ProductPage(products: [novo], hasMore: true),
+        );
+      },
+      build: build,
+      seed:
+          () => const ProductsState(
+            status: LoadStatus.success,
+            products: [shampoo],
+            page: 1,
+            hasMore: true,
+            nextPageError: true,
+          ),
+      act: (bloc) => bloc.add(const ProductsLoaded()),
+      verify: (bloc) => expect(bloc.state.nextPageError, isFalse),
+    );
+
+    blocTest<ProductsBloc, ProductsState>(
+      'depois de recarregar, nova rolagem pede a pagina mesmo com pedido antigo em voo',
+      setUp: () {
+        final antiga = Completer<ProductPage>();
+        var chamadasPagina2 = 0;
+        when(() => products.listPage('', 2)).thenAnswer((_) {
+          chamadasPagina2++;
+          if (chamadasPagina2 == 1) return antiga.future;
+          return Future.value(
+            const ProductPage(products: [shampoo], hasMore: false),
+          );
+        });
+        when(() => products.listPage('', 1)).thenAnswer(
+          (_) async => const ProductPage(products: [novo], hasMore: true),
+        );
+        addTearDown(
+          () => antiga.complete(
+            const ProductPage(products: [shampoo], hasMore: true),
+          ),
+        );
+      },
+      build: build,
+      seed:
+          () => const ProductsState(
+            status: LoadStatus.success,
+            products: [shampoo],
+            page: 1,
+            hasMore: true,
+          ),
+      act: (bloc) async {
+        bloc.add(const ProductsNextPageRequested());
+        await Future<void>.delayed(Duration.zero);
+        bloc.add(const ProductsLoaded());
+        await Future<void>.delayed(Duration.zero);
+        await Future<void>.delayed(Duration.zero);
+        bloc.add(const ProductsNextPageRequested());
+      },
+      verify: (bloc) {
+        expect(bloc.state.products, [novo, shampoo]);
+        expect(bloc.state.page, 2);
+        verify(() => products.listPage('', 2)).called(2);
+      },
+    );
+  });
 }

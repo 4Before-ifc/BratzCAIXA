@@ -50,7 +50,9 @@ class TotalsDisplay extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'Desconto (${clientName ?? ''})',
+                  (clientName ?? '').isEmpty
+                      ? 'Desconto'
+                      : 'Desconto ($clientName)',
                   style: const TextStyle(
                     color: Colors.lightGreenAccent,
                     fontSize: 16,

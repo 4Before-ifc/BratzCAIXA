@@ -85,4 +85,35 @@ void main() {
     expect(paymentAllowed('dinheiro', 3157, 3157), isTrue);
     expect(paymentAllowed('Pix', null, 3157), isTrue);
   });
+
+  test('percentual com mais de duas casas é exato como na API', () {
+    CartTotals one(int cents, double pct) => computeTotals([
+      CartItem(
+        product: Product(
+          id: 9,
+          item: 'X',
+          saleCents: cents,
+          quantityInStock: 1,
+        ),
+        quantity: 1,
+      ),
+    ], clienteCom({'geral': pct}));
+    expect(one(166, 12.345).discountCents, 20);
+    expect(one(414, 7.125).discountCents, 29);
+    expect(one(5003, 33.333).discountCents, 1668);
+  });
+
+  test('percentual em notação com expoente', () {
+    expect(1e-7.toString(), '1e-7');
+    const p = Product(
+      id: 9,
+      item: 'X',
+      saleCents: 5000000000,
+      quantityInStock: 1,
+    );
+    final t = computeTotals(const [
+      CartItem(product: p, quantity: 1),
+    ], clienteCom({'geral': 1e-7}));
+    expect(t.discountCents, 5);
+  });
 }

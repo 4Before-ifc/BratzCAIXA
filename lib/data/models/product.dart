@@ -10,11 +10,13 @@ class Product extends Equatable {
     required this.saleCents,
     this.purchaseCents,
     required this.quantityInStock,
+    int? quantityAvailableForSale,
     this.expirationDate,
-  });
+  }) : quantityAvailableForSale = quantityAvailableForSale ?? quantityInStock;
 
   factory Product.fromJson(Map<String, dynamic> json) {
     final purchase = json['purchase_value'] as num?;
+    final quantityInStock = (json['quantity_in_stock'] as num?)?.toInt() ?? 0;
     return Product(
       id: json['id'] as int,
       item: json['item'] as String? ?? '',
@@ -22,7 +24,10 @@ class Product extends Equatable {
       category: json['category'] as String?,
       saleCents: centsFromJson(json['sale_value'] as num? ?? 0),
       purchaseCents: purchase == null ? null : centsFromJson(purchase),
-      quantityInStock: (json['quantity_in_stock'] as num?)?.toInt() ?? 0,
+      quantityInStock: quantityInStock,
+      // API antiga não traz o campo: cai para a soma de todos os estoques.
+      quantityAvailableForSale:
+          (json['quantity_available_for_sale'] as num?)?.toInt(),
       expirationDate: json['expiration_date'] as String?,
     );
   }
@@ -33,7 +38,12 @@ class Product extends Equatable {
   final String? category;
   final int saleCents;
   final int? purchaseCents;
+
+  /// Soma das quantidades em todos os estoques.
   final int quantityInStock;
+
+  /// Quantidade no estoque `Geral`, o único que a venda debita.
+  final int quantityAvailableForSale;
   final String? expirationDate;
 
   @override
@@ -45,6 +55,7 @@ class Product extends Equatable {
     saleCents,
     purchaseCents,
     quantityInStock,
+    quantityAvailableForSale,
     expirationDate,
   ];
 }

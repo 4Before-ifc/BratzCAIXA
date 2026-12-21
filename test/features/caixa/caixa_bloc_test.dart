@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:bratzcaixa/core/api_client.dart';
 import 'package:bratzcaixa/data/models/cart_item.dart';
+import 'package:bratzcaixa/data/models/product.dart';
 import 'package:bratzcaixa/data/models/sale.dart';
 import 'package:bratzcaixa/data/repositories/client_repository.dart';
 import 'package:bratzcaixa/data/repositories/product_repository.dart';
@@ -84,6 +87,32 @@ void main() {
           bloc.state.message,
           const CaixaMessage.error(
             'Estoque insuficiente para Chaveiro. Disponível: 1',
+          ),
+        );
+      },
+    );
+
+    blocTest<CaixaBloc, CaixaState>(
+      'estoque Geral manda: 10 no total, 1 vendável recusa a segunda unidade',
+      build: build,
+      act: (bloc) {
+        const espalhado = Product(
+          id: 9,
+          item: 'Espalhado',
+          saleCents: 500,
+          quantityInStock: 10,
+          quantityAvailableForSale: 1,
+        );
+        bloc
+          ..add(const CaixaProductPicked(espalhado))
+          ..add(const CaixaProductPicked(espalhado));
+      },
+      verify: (bloc) {
+        expect(bloc.state.cart.single.quantity, 1);
+        expect(
+          bloc.state.message,
+          const CaixaMessage.error(
+            'Estoque insuficiente para Espalhado. Disponível: 1',
           ),
         );
       },
@@ -471,6 +500,70 @@ void main() {
     );
 
     blocTest<CaixaBloc, CaixaState>(
+      'timeout destrava o envio e a nova tentativa reaproveita o id',
+      setUp: () {
+        var calls = 0;
+        when(() => sales.register(any())).thenAnswer((_) async {
+          if (calls++ == 0) {
+            throw const ApiException(0, ApiException.timeoutMessage);
+          }
+          return resultado;
+        });
+      },
+      build: build,
+      seed: () => const CaixaState(cart: carrinho),
+      act: (bloc) async {
+        bloc.add(const CaixaPaymentSubmitted('Pix', null));
+        await Future<void>.delayed(Duration.zero);
+        await Future<void>.delayed(Duration.zero);
+        expect(bloc.state.submitting, isFalse);
+        expect(
+          bloc.state.message,
+          const CaixaMessage.error(ApiException.timeoutMessage),
+        );
+        bloc.add(const CaixaPaymentSubmitted('Pix', null));
+      },
+      verify: (bloc) {
+        expect(sentRequests().map((r) => r.id), ['id-1', 'id-1']);
+        expect(bloc.state.cart, isEmpty);
+      },
+    );
+
+    blocTest<CaixaBloc, CaixaState>(
+      'durante o envio, o carrinho não aceita adicionar nem remover',
+      build: build,
+      seed: () => const CaixaState(cart: carrinho, client: cliente),
+      act: (bloc) async {
+        final pending = Completer<SaleResult>();
+        when(() => sales.register(any())).thenAnswer((_) => pending.future);
+        when(() => products.getById(3)).thenAnswer((_) async => chaveiro);
+
+        bloc.add(const CaixaPaymentSubmitted('Dinheiro', 5000));
+        await Future<void>.delayed(Duration.zero);
+        expect(bloc.state.submitting, isTrue);
+
+        bloc
+          ..add(const CaixaProductPicked(chaveiro))
+          ..add(const CaixaProductCodeSubmitted('3'))
+          ..add(const CaixaItemRemoved(1))
+          ..add(const CaixaClientSelected(null))
+          ..add(const CaixaPaymentSubmitted('Dinheiro', 5000));
+        await Future<void>.delayed(Duration.zero);
+        await Future<void>.delayed(Duration.zero);
+        expect(bloc.state.cart, carrinho);
+        expect(bloc.state.client, cliente);
+        expect(bloc.state.pendingSaleId, 'id-1');
+
+        pending.complete(resultado);
+      },
+      verify: (bloc) {
+        expect(sentRequests().single.items, carrinho);
+        expect(bloc.state.cart, isEmpty);
+        expect(bloc.state.lastResult, resultado);
+      },
+    );
+
+    blocTest<CaixaBloc, CaixaState>(
       'pagamento duplo envia uma venda só',
       setUp:
           () => when(() => sales.register(any())).thenAnswer((_) async {
@@ -522,6 +615,19 @@ void main() {
       expect: () => <CaixaState>[],
       verify: (_) => verifyNever(() => sales.register(any())),
     );
+  });
+
+  test('displayTotals usa o resultado da API com carrinho vazio', () {
+    const depois = CaixaState(lastResult: resultado);
+    expect(depois.displayTotals.totalCents, 3157);
+    expect(depois.displayTotals.subtotalCents, 3597);
+    expect(depois.displayTotals.discountCents, 440);
+    const novo = CaixaState(
+      cart: [CartItem(product: coca, quantity: 1)],
+      lastResult: resultado,
+    );
+    expect(novo.displayTotals.totalCents, 999);
+    expect(const CaixaState().displayTotals.totalCents, 0);
   });
 
   blocTest<CaixaBloc, CaixaState>(

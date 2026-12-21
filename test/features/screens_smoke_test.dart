@@ -110,6 +110,80 @@ void main() {
     verify(() => bloc.add(const ProductsLoaded('sha'))).called(1);
   });
 
+  testWidgets('produtos: rolar até o fim pede a próxima página', (
+    tester,
+  ) async {
+    final bloc = MockProductsBloc();
+    when(() => bloc.state).thenReturn(
+      ProductsState(
+        status: LoadStatus.success,
+        page: 1,
+        hasMore: true,
+        products: [
+          for (var id = 1; id <= 40; id++)
+            Product(
+              id: id,
+              item: 'Produto $id',
+              saleCents: 100,
+              quantityInStock: 1,
+            ),
+        ],
+      ),
+    );
+    await pumpPage<ProductsBloc>(tester, bloc, const ProductsPageBody());
+    await tester.pump();
+    verifyNever(() => bloc.add(const ProductsNextPageRequested()));
+
+    await tester.drag(find.text('Produto 1'), const Offset(0, -5000));
+    await tester.pump();
+
+    verify(() => bloc.add(const ProductsNextPageRequested())).called(1);
+  });
+
+  testWidgets('produtos: carregando mais mostra indicador no rodapé', (
+    tester,
+  ) async {
+    final bloc = MockProductsBloc();
+    when(() => bloc.state).thenReturn(
+      const ProductsState(
+        status: LoadStatus.success,
+        page: 1,
+        hasMore: true,
+        loadingMore: true,
+        products: [
+          Product(id: 1, item: 'Produto 1', saleCents: 100, quantityInStock: 1),
+        ],
+      ),
+    );
+    await pumpPage<ProductsBloc>(tester, bloc, const ProductsPageBody());
+    await tester.pump();
+
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+  });
+
+  testWidgets('financeiro: id curto aparece inteiro e não quebra', (
+    tester,
+  ) async {
+    final bloc = MockFinancesBloc();
+    when(() => bloc.state).thenReturn(
+      FinancesState(
+        status: LoadStatus.success,
+        sales: [
+          Sale(
+            id: 'abc',
+            sellTime: DateTime.utc(2026, 12, 20, 10, 30),
+            totalCents: 1000,
+            paymentMethod: 'Pix',
+          ),
+        ],
+      ),
+    );
+    await pumpPage<FinancesBloc>(tester, bloc, const FinancesPageBody());
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('abc'), findsOneWidget);
+  });
+
   testWidgets('financeiro: vendas do estado', (tester) async {
     final bloc = MockFinancesBloc();
     when(() => bloc.state).thenReturn(

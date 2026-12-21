@@ -18,6 +18,7 @@ dependencies:
   flutter_bloc: ^9.1.2
   bloc_concurrency: ^0.3.1
   equatable: ^3.0.0
+  shared_preferences: ^2.5.6
 
 dev_dependencies:
   flutter_test:

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -117,6 +118,30 @@ void main() {
       ),
     );
   });
+
+  test(
+    'ApiClient vira ApiException quando a API não responde a tempo',
+    () async {
+      final client = ApiClient(
+        httpClient: MockClient((_) => Completer<http.Response>().future),
+        baseUrl: 'http://api/bratz',
+        timeout: const Duration(milliseconds: 20),
+      );
+
+      await expectLater(
+        client.post('/finances/register-sell', {'id': 'x'}),
+        throwsA(
+          isA<ApiException>()
+              .having((e) => e.statusCode, 'statusCode', 0)
+              .having(
+                (e) => e.message,
+                'message',
+                'A API não respondeu a tempo. Tente novamente.',
+              ),
+        ),
+      );
+    },
+  );
 
   test('ApiClient lê acentos em UTF-8', () async {
     final client = clientWith(

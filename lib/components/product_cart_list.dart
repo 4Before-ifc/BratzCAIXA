@@ -6,12 +6,14 @@ class ProductCartList extends StatelessWidget {
   final bool isLoading;
   final List<CartItem> cartItems;
   final ValueSetter<int> onRemoveItem;
+  final bool enabled;
 
   const ProductCartList({
     super.key,
     required this.isLoading,
     required this.cartItems,
     required this.onRemoveItem,
+    this.enabled = true,
   });
 
   @override
@@ -86,7 +88,9 @@ class ProductCartList extends StatelessWidget {
                                     color: Colors.red,
                                   ),
                                   onPressed:
-                                      () => onRemoveItem(item.product.id),
+                                      enabled
+                                          ? () => onRemoveItem(item.product.id)
+                                          : null,
                                 ),
                               ),
                             ],

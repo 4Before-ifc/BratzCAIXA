@@ -9,6 +9,9 @@ class ApiException implements Exception {
 
   static const String networkMessage = 'Não foi possível conectar à API.';
 
+  static const String timeoutMessage =
+      'A API não respondeu a tempo. Tente novamente.';
+
   final int statusCode;
   final String message;
 
@@ -19,12 +22,20 @@ class ApiException implements Exception {
 /// Cliente HTTP único do app: guarda o token, lê o envelope
 /// `{status, message, data}` e avisa quando a API responde 401.
 class ApiClient {
-  ApiClient({required http.Client httpClient, required String baseUrl})
-    : _http = httpClient,
-      _baseUrl =
-          baseUrl.endsWith('/')
-              ? baseUrl.substring(0, baseUrl.length - 1)
-              : baseUrl;
+  ApiClient({
+    required http.Client httpClient,
+    required String baseUrl,
+    this.timeout = defaultTimeout,
+  }) : _http = httpClient,
+       _baseUrl =
+           baseUrl.endsWith('/')
+               ? baseUrl.substring(0, baseUrl.length - 1)
+               : baseUrl;
+
+  static const Duration defaultTimeout = Duration(seconds: 15);
+
+  /// Tempo máximo de espera por qualquer resposta da API.
+  final Duration timeout;
 
   final http.Client _http;
   final String _baseUrl;
@@ -65,7 +76,9 @@ class ApiClient {
   Future<dynamic> _send(Future<http.Response> Function() request) async {
     final http.Response response;
     try {
-      response = await request();
+      response = await request().timeout(timeout);
+    } on TimeoutException {
+      throw const ApiException(0, ApiException.timeoutMessage);
     } on Exception {
       throw const ApiException(0, ApiException.networkMessage);
     }

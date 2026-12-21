@@ -26,14 +26,38 @@ CartTotals computeTotals(List<CartItem> cart, Client? client) {
   for (final item in cart) {
     final line = item.lineCents;
     subtotal += line;
-    final bp = (_percentFor(item, client) * 100).round();
-    discount += (line * bp + 5000) ~/ 10000;
+    discount += _lineDiscount(line, _percentFor(item, client));
   }
   return CartTotals(
     subtotalCents: subtotal,
     discountCents: discount,
     totalCents: subtotal - discount,
   );
+}
+
+/// `line × pct / 100`, arredondado para centavos (meio para cima), com o
+/// percentual exato como o servidor (`Decimal(str(pct))`). Usa [BigInt] para
+/// não perder precisão (no web, `int` é `double`).
+int _lineDiscount(int lineCents, double pct) {
+  final (numerator, denominator) = _exactFraction(pct);
+  final scaled = BigInt.from(lineCents) * numerator * BigInt.two;
+  final divisor = BigInt.from(100) * denominator;
+  return ((scaled + divisor) ~/ (divisor * BigInt.two)).toInt();
+}
+
+/// Fração exata da representação decimal mais curta de [value]
+/// (`12.345` -> 12345/1000, `1e-5` -> 1/100000). [value] não é negativo.
+(BigInt, BigInt) _exactFraction(double value) {
+  final text = value.toString().toLowerCase();
+  final parts = text.split('e');
+  var exponent = parts.length > 1 ? int.parse(parts[1]) : 0;
+  final mantissa = parts[0].split('.');
+  final decimals = mantissa.length > 1 ? mantissa[1] : '';
+  final digits = BigInt.parse('${mantissa[0]}$decimals');
+  exponent -= decimals.length;
+  return exponent >= 0
+      ? (digits * BigInt.from(10).pow(exponent), BigInt.one)
+      : (digits, BigInt.from(10).pow(-exponent));
 }
 
 /// Percentual do cliente para a categoria do produto (em minúsculas), senão

@@ -54,10 +54,34 @@ class _ProductsPageBodyState extends State<ProductsPageBody> {
   final TextEditingController _stockQuantityController =
       TextEditingController();
 
+  final ScrollController _listScrollController = ScrollController();
+
+  /// Distância do fim da lista, em pixels, a partir da qual a próxima página é pedida.
+  static const double _loadMoreThreshold = 200;
+
   ProductsBloc get _bloc => context.read<ProductsBloc>();
 
   @override
+  void initState() {
+    super.initState();
+    _listScrollController.addListener(_loadMoreIfNearEnd);
+  }
+
+  /// Pede a próxima página quando a rolagem chega perto do fim (ou quando a
+  /// lista cabe na tela e não há o que rolar).
+  void _loadMoreIfNearEnd() {
+    if (!mounted || !_listScrollController.hasClients) return;
+    final state = _bloc.state;
+    if (!state.hasMore || state.loadingMore) return;
+    final position = _listScrollController.position;
+    if (position.maxScrollExtent - position.pixels <= _loadMoreThreshold) {
+      _bloc.add(const ProductsNextPageRequested());
+    }
+  }
+
+  @override
   void dispose() {
+    _listScrollController.dispose();
     _searchController.dispose();
     _itemController.dispose();
     _brandController.dispose();
@@ -306,62 +330,70 @@ class _ProductsPageBodyState extends State<ProductsPageBody> {
         message.isError ? _showError(message.text) : _showSuccess(message.text);
         context.read<ProductsBloc>().add(const ProductsMessageShown());
       },
-      builder:
-          (context, state) => Container(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0xFF2B2B2B), Color(0xFF1F1F1F)],
-              ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(36.0),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    flex: 2,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        ProductSearchHeader(
-                          title: 'Produtos',
-                          searchController: _searchController,
-                          onSearch: (value) => _bloc.add(ProductsLoaded(value)),
-                        ),
-                        const Spacer(),
-                        ProductActionButtons(
-                          onAddNew: _showCreateProductDialog,
-                          onRemoveSelected: _showDeleteConfirmationDialog,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 24),
-                  Expanded(
-                    flex: 4,
-                    child: ProductList(
-                      isLoading: state.status == LoadStatus.loading,
-                      error:
-                          state.status == LoadStatus.failure
-                              ? state.message?.text
-                              : null,
-                      products: state.products,
-                      selectedProductId: state.selectedId,
-                      onSelectionChanged:
-                          (product, isSelected) => _bloc.add(
-                            ProductSelected(
-                              (isSelected ?? false) ? product.id : null,
-                            ),
-                          ),
-                      headerColor: ProductsPageBody.mustardYellow,
-                    ),
-                  ),
-                ],
-              ),
+      builder: (context, state) {
+        if (state.hasMore && !state.loadingMore && !state.nextPageError) {
+          WidgetsBinding.instance.addPostFrameCallback(
+            (_) => _loadMoreIfNearEnd(),
+          );
+        }
+        return Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFF2B2B2B), Color(0xFF1F1F1F)],
             ),
           ),
+          child: Padding(
+            padding: const EdgeInsets.all(36.0),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  flex: 2,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ProductSearchHeader(
+                        title: 'Produtos',
+                        searchController: _searchController,
+                        onSearch: (value) => _bloc.add(ProductsLoaded(value)),
+                      ),
+                      const Spacer(),
+                      ProductActionButtons(
+                        onAddNew: _showCreateProductDialog,
+                        onRemoveSelected: _showDeleteConfirmationDialog,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 24),
+                Expanded(
+                  flex: 4,
+                  child: ProductList(
+                    isLoading: state.status == LoadStatus.loading,
+                    error:
+                        state.status == LoadStatus.failure
+                            ? state.message?.text
+                            : null,
+                    products: state.products,
+                    selectedProductId: state.selectedId,
+                    onSelectionChanged:
+                        (product, isSelected) => _bloc.add(
+                          ProductSelected(
+                            (isSelected ?? false) ? product.id : null,
+                          ),
+                        ),
+                    headerColor: ProductsPageBody.mustardYellow,
+                    scrollController: _listScrollController,
+                    loadingMore: state.loadingMore,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
